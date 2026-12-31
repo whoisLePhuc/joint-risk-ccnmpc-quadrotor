@@ -1,0 +1,56 @@
+% Grid: columns x = 0, 3.7, 7.4, 11.1, 14.8 cm; rows y = 0, -2.3, -4.6, -6.2 cm. Thick lines: main signal path.
+\begin{tikzpicture}[x=1cm,y=1cm,
+ b/.style={draw=inkb,line width=0.5pt,rounded corners=1.5pt,fill=white,align=center,inner sep=1.5pt,outer sep=0pt,minimum width=2.75cm,minimum height=1.05cm},
+ k/.style={b,fill=accent!12,draw=accent,line width=0.8pt},
+ g/.style={draw=none,fill=black!5,rounded corners=3pt},
+ h/.style={font=\scriptsize\bfseries,text=inkb,anchor=south west,inner sep=1.5pt},
+ w/.style={->,draw=inkb,line width=0.5pt},m/.style={->,draw=ink,line width=1pt},l/.style={inner sep=1.5pt}]
+\fill[g] (-1.55,0.7) rectangle (1.55,-3.0);  \node[h] at (-1.55,0.7) {Ước lượng};
+\fill[g] (2.15,0.7) rectangle (5.25,-0.7);   \node[h] at (2.15,0.7) {Dự đoán};
+\fill[g] (5.85,0.7) rectangle (16.35,-0.7);  \node[h] at (5.85,0.7) {Dẫn hướng};
+\fill[g] (5.85,-1.6) rectangle (16.35,-3.0); \node[h] at (5.85,-1.6) {NMPC};
+\fill[g] (2.15,-3.9) rectangle (12.65,-6.9); \node[h] at (2.15,-3.9) {Bộ lọc an toàn};
+\node[k] (obs) at (0,0)       {EKF dao động mỗi trục\\$\xi=(o,\dot o,c,\theta)$};
+\node[b] (veh) at (0,-2.3)    {KF trạng thái sai số\\vị trí, vận tốc,\\tư thế, tốc độ góc};
+\node[b] (hor) at (3.7,0)     {kỳ vọng, hiệp phương sai\\qua $N=20$ chặng,\\$K=10$ vật cản};
+\node[b] (dp)  at (7.4,0)     {quy hoạch động\\15 làn, 9 lớp};
+\node[b] (vis) at (11.1,0)    {có điểm nào của\\đường đi nhìn thấy?};
+\node[k] (com) at (14.8,0)    {giữ làn \SI{4}{s}; sau đó\\đổi làn nếu tiến\\$<\SI{0.5}{m}$};
+\node[b] (ris) at (7.4,-2.3)  {mô phỏng và rủi ro\\$p_i=\Phi\bigl(\frac{1-d_i}{\sigma_i}\bigr)$};
+\node[b] (gra) at (11.1,-2.3) {các bước gradient\\chiếu trên $U$};
+\node[k] (mul) at (14.8,-2.3) {nhân tử cho\\rủi ro chia đều\\$p_i\le\varepsilon/n$};
+\node[b] (smc) at (14.8,-4.6) {hiệu chỉnh kiểu\\điều khiển trượt\\$u=u_0+\delta u$};
+\node[b] (rol) at (11.1,-4.6) {mô phỏng lệnh, rồi\\kế hoạch hoặc một\\trong sáu thao tác};
+\node[k] (tes) at (7.4,-4.6)  {khoảng hở, $p_i\le\bar\delta$ và\\$\sum_i\max\{\underline\delta,p_i\}\le\varepsilon$};
+\node[b] (ble) at (7.4,-6.2)  {trộn với kế hoạch,\\rồi với các thao tác};
+\node[b] (eme) at (3.7,-6.2)  {thao tác\\khẩn cấp};
+\node[b,minimum height=1.75cm] (pla) at (0,-4.95) {\includegraphics[width=1.75cm]{quadrotor}\\[-1pt]quadrotor, vật cản};
+% main path
+\draw[m] (pla.west) -- ++(-0.4,0) |- (obs.west);
+\draw[m] (pla.north) -- node[l,right]{phép đo} (veh.south);
+\draw[m] (obs) -- node[l,above]{$\hat\xi,P_\xi$} (hor);
+\draw[m] (hor) -- node[l,above]{$\hat o$} (dp);
+\draw[m] (dp) -- node[l,above]{đường} (vis);
+\draw[m] (vis) -- node[l,above]{không} (com);
+\draw[m] ([xshift=-4mm]vis.south) -- node[l,left,pos=0.4]{có: xa nhất} node[l,right,pos=0.4]{$g$} ([xshift=-4mm]gra.north);
+\draw[m] (com.south) -- ++(0,-0.55) -| node[l,above,pos=0.25]{$g$ trong làn được giữ} ([xshift=6mm]gra.north);
+\draw[m] (gra.south) -- ++(0,-0.7) -| node[l,above,pos=0.25]{$u_0$; $\bar x$ của bước trước} (smc.north);
+\draw[m] (smc) -- node[l,above]{$u$} (rol);
+\draw[m] (rol) -- (tes);
+\draw[m] (tes.west) -- node[l,above,pos=0.42]{đạt: áp dụng lệnh} ([yshift=3.5mm]pla.east);
+% other signals
+\draw[w] ([xshift=7mm]veh.north) -- ++(0,0.45) -| node[l,above,pos=0.25]{$P_x$} ([xshift=-7mm]hor.south);
+\draw[w] ([xshift=7mm]hor.south) |- node[l,right,pos=0.2]{$\hat o,P$} ([yshift=2.5mm]ris.west);
+\draw[w] ([yshift=-2.5mm]veh.east) -- node[l,below,pos=0.52]{$\hat x$ (cũng tới các khối sau)} ([yshift=-2.5mm]ris.west);
+\draw[w] ([yshift=2mm]ris.east) -- node[l,above]{$p,\nabla p$} ([yshift=2mm]gra.west);
+\draw[w] ([yshift=-2mm]gra.west) -- node[l,below]{$U$} ([yshift=-2mm]ris.east);
+\draw[w] ([yshift=2mm]gra.east) -- node[l,above]{$p$} ([yshift=2mm]mul.west);
+\draw[w] ([yshift=-2mm]mul.west) -- node[l,below]{$\lambda,\rho$} ([yshift=-2mm]gra.east);
+\draw[w] ([xshift=-4mm]gra.south) -- node[l,left,pos=0.72]{kế hoạch $U,\bar x$} ([xshift=-4mm]rol.north);
+\draw[w] (ris.south) -- node[l,left,pos=0.72]{mô hình rủi ro} (tes.north);
+\draw[w] (tes.south) -- node[l,left]{không đạt} (ble.north);
+\draw[w] (ble.east) -| node[l,above,pos=0.25]{phương án kế tiếp} (rol.south);
+\draw[w] (ble) -- node[l,above]{hỏng} (eme);
+\draw[w,-] (eme.north) -- (3.7,-4.6);
+\fill[ink] (3.7,-4.6) circle (1.3pt);
+\end{tikzpicture}

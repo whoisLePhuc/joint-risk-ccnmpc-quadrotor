@@ -1,0 +1,83 @@
+\section{Bài toán và mô hình}\label{sec:model}
+\subsection{Máy bay và nhiệm vụ}
+\begin{figure*}[t]\centering\includegraphics[width=0.97\textwidth]{fig_scene}
+\caption{Nhiệm vụ mô phỏng, dựng từ chuyến bay ở Hình~\ref{fig:example}(b) tại \SI{13.3}{s}. Trong (a), trần và bức tường gần được ẩn đi, khung nhỏ phóng to máy bay, và đường xám trên sàn là bóng của quỹ đạo. (b) là riêng mô hình Crazyflie~2 cùng hệ trục gắn thân.}\label{fig:scene}\end{figure*}
+Hình~\ref{fig:scene} minh họa nhiệm vụ. Trạng thái $x=(p,v,q,\omega)\in\mathbb R^{13}$ gồm vị trí, vận tốc, quaternion đơn vị và vận tốc góc thân; đầu vào $u=(\Delta T,\tau)\in\mathbb R^4$ gồm độ lệch của lực đẩy so với trạng thái bay treo và ba mô-men, đều bị chặn. Mô hình là
+\begin{equation}\label{eq:dyn}\begin{aligned}
+\dot p&=v, & \dot v&=\tfrac{mg+\Delta T}{m}R(q)e_3-ge_3-d_vv,\\
+\dot q&=\tfrac12\Omega(\omega)q, & J\dot\omega&=\tau-\omega\times J\omega-D_\omega\omega ,
+\end{aligned}\end{equation}
+với khối lượng $m$, quán tính $J$, gia tốc trọng trường $g$, ma trận quay $R(q)$, vectơ đơn vị thẳng đứng $e_3$, ma trận tốc độ quaternion $\Omega$, và lực cản tuyến tính $d_v$, $D_\omega$. Mô hình được rời rạc hóa bằng một bước Runge--Kutta bậc bốn với $\Delta t=\SI{50}{ms}$. Máy bay phải bay qua hành lang tới đích mà không chạm tường hay vật cản, trong đó một số vật cản di động. Bộ điều khiển biết hình dạng và danh tính của từng vật cản và biết vật cản đó có thể di chuyển hay không. Nó đo vị trí của mọi vật cản, có nhiễu, ở mỗi bước; chuyển động của chúng là chưa biết.
+
+\subsection{Rủi ro va chạm}
+Vật cản $s$ là một hình hộp, được bao trong ellipsoid ngoại tiếp với các bán trục nới thêm \SI{0.25}{m} (bán kính máy bay và khoảng dự phòng). Với ma trận hình dạng nghịch đảo $S_s$, khoảng cách chuẩn hóa $d_{k,s}=\|S_s(p_k-o_{k,s})\|$ bằng $1$ trên biên. Đặt $a_{k,s}=S_s(p_k-o_{k,s})/d_{k,s}$ và gọi $P_{k,s}$ là tổng hiệp phương sai vị trí dự đoán của máy bay và vật cản. Tuyến tính hóa biên cho ta~\cite{zhu2019}
+\begin{equation}\label{eq:risk}
+p_{k,s}=\Phi\!\left(\frac{1-d_{k,s}}{\sigma_{k,s}}\right),\qquad \sigma_{k,s}^2=a_{k,s}^{\!\top}S_sP_{k,s}S_s\,a_{k,s} ,
+\end{equation}
+với $\Phi$ là hàm phân phối chuẩn tắc. Trong bộ tối ưu, $\sigma_{k,s}$ được tính dọc theo kế hoạch trước đó và giữ cố định trong một bước.
+Tầm dự báo có $N=20$ chặng và xét $K=10$ vật cản đến gần quỹ đạo dự đoán nhất theo khoảng cách $d$, do đó có $n=200$ cặp, được gộp vào một chỉ số $i$. Theo bất đẳng thức Boole,
+\begin{equation}\label{eq:joint}
+\textstyle\sum_{i=1}^np_i\le\varepsilon=0.10
+\end{equation}
+chặn xác suất dự đoán của việc va chạm với các vật cản này trong \emph{một tầm dự báo} theo mô hình này. Đây không phải là cận cho cả chuyến bay.
+
+\section{Kiến trúc điều khiển}\label{sec:arch}
+\begin{figure*}[t]\centering\input{fig_block}
+\caption{Kiến trúc điều khiển. Xanh lam: dự đoán dao động, giữ lối đi, rủi ro chia đều và kiểm tra tổng; nét đậm: đường tín hiệu chính. Vòng điều khiển chạy một lần mỗi bước \SI{50}{ms}; bộ tối ưu và bộ lọc lặp bên trong nó. $g$: điểm đích; $U,\bar x$: đầu vào và trạng thái theo kế hoạch; $u_0$: đầu vào đầu tiên của kế hoạch; $\lambda,\rho$: nhân tử và trọng số phạt của ràng buộc.}\label{fig:block}\end{figure*}
+Hình~\ref{fig:block} cho thấy vòng điều khiển. Nó chạy ở \SI{20}{Hz} và được viết bằng C99, không dùng thư viện ngoài.
+
+\subsection{Ước lượng và dự đoán}
+Một bộ lọc Kalman trạng thái sai số~\cite{sola2017} ước lượng trạng thái máy bay. Vật cản di động được giả định dao động quanh một tâm chưa biết. Trên mỗi trục, một bộ lọc Kalman mở rộng ước lượng $\xi=(o,\dot o,c,\theta)$: vị trí, vận tốc, tâm và bình phương tần số $\theta=\varpi^2$, được giới hạn trong $[0,16]\,\si{rad^2/s^2}$. Phép chuyển trạng thái là
+\begin{equation}\label{eq:harm}\begin{aligned}
+o^+&=c+(o-c)\cos\varpi\Delta t+\tfrac{\dot o}{\varpi}\sin\varpi\Delta t,\\
+\dot o^+&=-(o-c)\,\varpi\sin\varpi\Delta t+\dot o\cos\varpi\Delta t,
+\end{aligned}\end{equation}
+với $c$ và $\theta$ không đổi. Khi $\theta\to0$, nó trở thành mô hình vận tốc không đổi, nên trục không dao động là một trường hợp riêng. Bộ lọc chỉ dùng các phép đo trong quá khứ và bắt đầu từ phép đo đầu tiên. Kỳ vọng và hiệp phương sai $4\times4$ được lan truyền trên tầm dự báo bằng Jacobian của \eqref{eq:harm} và đưa vào \eqref{eq:risk}. Một phương sai đo chung cho mọi vật cản được thích nghi từ sai lệch dự báo (innovation) của các vật cản cố định~\cite{mehra1970}. Vật cản cố định dùng bộ lọc vận tốc không đổi.
+
+\subsection{Dẫn hướng có giữ lối đi}\label{sec:guide}
+Phần dẫn hướng cho bộ tối ưu một điểm đích về vị trí. Nó tìm một đường đi qua 15 làn ngang và chín lớp, tới \SI{2.85}{m} phía trước, bằng quy hoạch động. Chi phí của đường đi phạt khoảng hở nhỏ tới các vật cản dự đoán, chuyển động ngang, khoảng cách tới làn của đích cuối, và, ở mức yếu, khoảng cách tới làn được ưu tiên ở bước trước. Khi có một hộp thấp phía trước, đường đi đổi độ cao để vượt lên trên hoặc xuống dưới. Điểm đích là điểm xa nhất trên đường đi này trong phạm vi \SI{2.4}{m} có thể tới được theo một đường thẳng thông thoáng; chúng tôi gọi điểm như vậy là điểm nhìn thấy được.
+
+\begin{figure}[t]\centering\input{fig_commit}
+\caption{Quy tắc dẫn hướng, nhìn từ trên xuống (sơ đồ, không theo tỉ lệ). Bay từ trái sang phải. Xanh lam: máy bay; đen: điểm đích; nét chấm: đường được ưu tiên; xám: vật cản cố định, xanh lục: vật cản di động cùng vùng quét. (a) Điểm đích là điểm xa nhất nhìn thấy được. (b) Không điểm nào nhìn thấy được: một làn được chọn và giữ trong \SI{4}{s}. (c) Máy bay tiến chưa tới \SI{0.5}{m}: điểm đích chuyển sang làn cách làn cũ (vòng tròn rỗng) ít nhất \SI{0.8}{m}.}\label{fig:commit}\end{figure}
+Nếu không điểm nào nhìn thấy được (Hình~\ref{fig:commit}), điểm đích nằm cách \SI{0.25}{m} phía trước, trong làn mà đường đi ưu tiên. Vật cản di động làm ưu tiên này thay đổi thường xuyên, và máy bay chạy theo từng thay đổi có thể lắc qua lắc lại trước vật cản mà không tiến lên. Vì vậy chúng tôi giữ lối đi: làn được chọn trong tình huống này được dùng mỗi khi tầm nhìn bị chặn trong $T_c=\SI{4}{s}$ tiếp theo. Ở bước bị chặn đầu tiên sau đó, một làn mới được chọn. Nếu máy bay tiến chưa tới \SI{0.5}{m} kể từ lần chọn trước và đường đi lại ưu tiên một làn cách làn cũ dưới \SI{0.8}{m}, thì làn rẻ nhất ở xa hơn được chọn thay thế. Mỗi khi có điểm nhìn thấy được, phần dẫn hướng đi theo điểm đó.
+
+\subsection{Bộ tối ưu}
+NMPC cực tiểu hóa
+\begin{equation}
+\begin{split}J={}&\textstyle\sum_{k=0}^{N}c_k\bigl(\|p_k-g\|_{W_p}^2+\|v_k\|_{W_v}^2+\|\omega_k\|_{W_\omega}^2\\&+w_q(1-(q_k^{\!\top}\bar q_k)^2)\bigr)+J_u+J_s\end{split}
+\end{equation}
+theo $N$ đầu vào, trong đó $g$ từ đây là điểm đích, $\bar q_k$ là hướng tham chiếu, $c_k=1$ và $c_N=6$. $J_u$ phạt đầu vào và độ biến thiên của chúng. $J_s$ gồm các hàm phạt mềm cho tường, độ nghiêng, tốc độ, trường nhìn của camera phía trước, và $d<1.14$ ($1.20$ với vật cản di động). Các ràng buộc rủi ro là
+\begin{equation}\label{eq:share}
+p_i(U)\le\varepsilon/n,\qquad i=1,\dots,n ,
+\end{equation}
+tức là chia đều ngân sách. Chúng được áp đặt bằng phương pháp Lagrange tăng cường~\cite{bertsekas1999} với tối đa ba lần cập nhật nhân tử; các bài toán con được xử lý bằng phương pháp gradient chiếu với độ dài bước phổ~\cite{birgin2000} và gradient liên hợp (adjoint). Mỗi bước bắt đầu từ kế hoạch trước được dịch đi một bước hoặc, nếu kế hoạch đó kém hơn, từ một quỹ đạo mô phỏng hướng tới điểm đích. Số vòng lặp bị chặn, nên \eqref{eq:share} là mục tiêu chứ không phải bảo đảm. Bảng~\ref{tab:param} liệt kê các tham số.
+
+\textbf{Phân bổ tối ưu.} Để so sánh, chúng tôi cũng cài đặt một dạng ràng buộc trong đó các phần $\delta_i$ là biến quyết định: $p_i(U)\le\delta_i$ với $\underline\delta\le\delta_i\le\bar\delta$ và $\sum_i\delta_i\le\varepsilon$, trong đó các cận lấy từ \eqref{eq:sumtest}. Đầu vào và các phần chia được tối ưu cùng nhau.
+
+\subsection{Hiệu chỉnh và bộ lọc an toàn}\label{sec:filter}
+Một thành phần kiểu điều khiển trượt~\cite{slotine1991} hiệu chỉnh lực đẩy và mô-men của kế hoạch. Với $s_v=\Lambda_p(\bar p-\hat p)+(\bar v-\hat v)$ và $s_\omega=\Lambda_qe_q+(\bar\omega-\hat\omega)$, trong đó dấu mũ chỉ trạng thái ước lượng, dấu gạch ngang chỉ trạng thái mà bước trước dự đoán cho thời điểm hiện tại, $e_q$ là sai số tư thế và $\Lambda_p,\Lambda_q$ là các ma trận hệ số đường chéo, thành phần này cộng thêm
+\begin{equation}
+\delta u_j=k_js_j+\eta_j\tanh(s_j/\phi_j)
+\end{equation}
+vào lực đẩy (từ phần thẳng đứng của $s_v$) và vào các mô-men (từ $s_\omega$, cùng một số hạng ngang nhỏ từ $s_v$), với các hệ số $k_j,\eta_j$ và lớp biên $\phi_j$.
+
+Bộ lọc, theo tinh thần của~\cite{wabersich2021}, kiểm tra lệnh đã hiệu chỉnh trước khi áp dụng. Nó mô phỏng lệnh đó, hai bước bám theo kế hoạch, rồi phần còn lại của kế hoạch hoặc một trong sáu thao tác phanh và thoát hiểm. Một quỹ đạo được chấp nhận nếu nó không chạm tường, giữ mọi vị trí kỳ vọng dự đoán nằm ngoài ellipsoid tương ứng, và đạt phép \emph{kiểm tra tổng}
+\begin{equation}\label{eq:sumtest}
+\max_ip_i\le\bar\delta,\qquad \textstyle\sum_i\max\{\underline\delta,p_i\}\le\varepsilon ,
+\end{equation}
+với $\bar\delta=0.005$ và $\underline\delta=10^{-4}$. Nếu không đạt, bộ lọc thử các tổ hợp lồi của lệnh và đầu vào đầu tiên của kế hoạch, rồi của đầu vào này và từng thao tác. Nếu không phương án nào đạt, nó áp dụng phương án có tổng mức phạt về khoảng hở và rủi ro nhỏ nhất trong số các thao tác, việc quay về giữa hành lang, và kế hoạch (\emph{bước khẩn cấp}). Bước khẩn cấp là bước chưa đạt phép kiểm tra.
+
+\begin{figure}[t]\centering\input{fig_tests}
+\caption{Các mức rủi ro được hai phép kiểm tra chấp nhận, với hai cặp (sơ đồ; bỏ qua cận dưới $\underline\delta$). Cả hai tập đều giữ tổng rủi ro trong ngân sách $\varepsilon$; tập của kiểm tra tổng chứa tập của kiểm tra từng phần nếu $\varepsilon/n\le\bar\delta$.}\label{fig:tests}\end{figure}
+\textbf{Vì sao hai tiêu chí khác nhau.} Cách tự nhiên là cũng kiểm tra \eqref{eq:share} trong bộ lọc (\emph{kiểm tra từng phần}). Nhưng \eqref{eq:sumtest} đã kéo theo \eqref{eq:joint}, tức là toàn bộ những gì \eqref{eq:share} chứng nhận, và với $\underline\delta\le\varepsilon/n\le\bar\delta$ thì mọi kế hoạch thỏa \eqref{eq:share} đều đạt \eqref{eq:sumtest}. Kiểm tra từng phần chỉ loại thêm kế hoạch mà vẫn cho cùng một cận. Cũng không cần biến cho việc phân bổ: các mức $\delta_i\in[\underline\delta,\bar\delta]$ với $p_i\le\delta_i$ và $\sum_i\delta_i\le\varepsilon$ tồn tại khi và chỉ khi \eqref{eq:sumtest} đúng (lấy $\delta_i=\max\{\underline\delta,p_i\}$). Hình~\ref{fig:tests} cho thấy hai tập được chấp nhận với hai cặp. Như vậy, các phần chia đều đóng vai trò mục tiêu thận trọng cho một bộ giải dừng sớm, còn kiểm tra tổng cho phép các cặp có rủi ro thấp bù cho các cặp vượt phần của mình.
+
+\begin{table}[t]\centering\caption{Tham số của bộ điều khiển (đơn vị SI; vectơ theo thứ tự $x,y,z$ hoặc góc cuộn, góc ngẩng, góc hướng).}\label{tab:param}
+\scriptsize\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.74\columnwidth}@{}}\toprule
+máy bay & $m=0.027$; $J=\operatorname{diag}(2.40,2.40,3.23)\,10^{-5}$; $d_v=0.30$; $D_\omega=\operatorname{diag}(4,4,1)\,10^{-5}$; $|\Delta T|\le0.085$; $|\tau|\le(2,2,0.4)\,10^{-3}$\\
+chi phí & $W_p=(2.2,2.2,3)$; $W_v=(1.5,1.5,1.8)$; $W_\omega=(2,2,0.5)$; $w_q=80$; đầu vào $(0.05,10,10,5)$; biến thiên $(0.05,120,120,20)$\\
+hàm phạt & tường $3\cdot10^5$ từ \SI{0.30}{m} ($z$: \SI{0.28}{m}); khoảng hở $9000\,(1+1.5e^{-0.35(k-1)})$; độ nghiêng 2000 từ $\cos<0.68$; tốc độ từ \SI{1.95}{m/s}; camera \ang{87}$\times$\ang{58}, \SI{3}{m}\\
+bộ giải & $\rho=4\cdot10^5$, nhân ba tới tối đa $4\cdot10^6$ khi tiến triển chậm; $\lambda\in[0,2\cdot10^6]$; 16--34 vòng lặp, sau đó 6--20 vòng mỗi lần cập nhật nhân tử\\
+EKF dao động & nhiễu quá trình: gia tốc 0.15, tâm 0.01, $\theta$ 0.05; khởi đầu: $\theta=2$, độ lệch chuẩn $(0.054,1,0.6,4)$\\
+phần trượt & $\Lambda_p=(1,1,1.5)$; $\Lambda_q=(2.5,2.5,1.8)$; lực đẩy $k=0.6m$, $\eta=0.2m$, $\phi=0.12$; mô-men $k=(12,12,3.5)\,10^{-5}$, $\eta=(8,8,2)\,10^{-5}$, $\phi=0.15$\\
+dẫn hướng & các làn $|x|\le1.06$; khoảng hở bắt buộc 0.50, ưu tiên 0.88\\
+bộ lọc & trọng số tổ hợp 0.25, 0.5, 0.75, 1; sáu vận tốc đích: bay treo, tránh xa vật cản, trái, phải, lùi, lên\\\bottomrule\end{tabular}\end{table}

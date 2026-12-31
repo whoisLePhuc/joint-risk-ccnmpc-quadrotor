@@ -1,0 +1,43 @@
+% Bản tiếng Việt của ../tex/main.tex. Hình và bảng: python ../experiments/vietnamese.py
+\documentclass[conference]{IEEEtran}
+\usepackage[T5]{fontenc}\usepackage{tgtermes}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,siunitx,cite,microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[table]{xcolor}\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\input{../tex/style}
+\graphicspath{{./}{../tex/}}
+\makeatletter\newcommand\tinput[1]{\@@input #1 }\makeatother
+\renewcommand\abstractname{Tóm tắt}\renewcommand\figurename{Hình}\renewcommand\tablename{BẢNG}\renewcommand\refname{Tài liệu tham khảo}
+\begin{document}
+\title{Điều khiển quadrotor tránh vật cản di động bằng NMPC ràng buộc xác suất, kết hợp dự đoán dao động và dẫn hướng giữ lối đi}
+\author{\IEEEauthorblockN{Tên tác giả và đơn vị sẽ được bổ sung}}
+\maketitle
+\hyphenpenalty=10000 \emergencystretch=1.5em
+
+\begin{abstract}
+Một quadrotor bay qua hành lang hẹp có vật cản di động phải giới hạn rủi ro va chạm mà không được dừng lại. Chúng tôi trình bày một kiến trúc điều khiển cho nhiệm vụ này. Các bộ lọc Kalman mở rộng dự đoán vật cản dao động với tần số chưa biết. Một bộ lập dẫn hướng cung cấp điểm đích; nếu không điểm nào trên đường đi của nó có thể tới được theo đường thẳng, nó giữ một bên trong \SI{4}{s} và đổi bên nếu máy bay không tiến lên được.
+Một bộ điều khiển dự báo mô hình phi tuyến (NMPC) ràng buộc xác suất hướng tới các phần bằng nhau của một ngân sách rủi ro chung, một thành phần kiểu điều khiển trượt hiệu chỉnh lệnh của nó, và một bộ lọc an toàn chấp nhận lệnh nếu tổng rủi ro dự đoán nằm trong ngân sách. Trong các mô phỏng ghép cặp với giả thuyết viết trước, 96.7\,\% số chuyến bay trên bản đồ cố định và 79.2\,\% trên các bản đồ ngẫu nhiên đến đích đúng hạn, so với 90.2 và 64.8\,\% của cấu hình đối chứng dùng cách chia rủi ro tối ưu và không giữ lối đi. Kiểm tra tổng thay vì từng phần bằng nhau giúp tăng 14 đến 20 điểm phần trăm. Một khảo sát từng khối trên các seed mới lần lượt bỏ từng khối. Riêng NMPC va chạm trong 34.2\,\% số chuyến bay trên bản đồ cố định, bộ điều khiển đầy đủ là 1.5\,\%. Dự đoán dao động giảm va chạm ở đó từ 8.8 xuống 1.5\,\%. Trên bản đồ ngẫu nhiên, quy tắc giữ lối đi tốt hơn cách chiết khấu chi phí 9.0 điểm. Việc tối ưu cách chia rủi ro làm tỉ lệ đến đúng hạn thay đổi chưa tới 5 điểm, và với cỡ mẫu này bộ lọc an toàn không cho thấy lợi ích có ý nghĩa thống kê. Một bước điều khiển mất trung bình không quá \SI{3.3}{ms} trên bộ xử lý máy tính để bàn.
+\end{abstract}
+
+\section{Giới thiệu}
+Quadrotor nhỏ có thể bay ở những nơi mà phương tiện lớn hơn không vào được, nhưng trong lối đi hẹp thì vật cản nào cũng đáng kể, và vật cản di động khiến mỗi lối đi chỉ tồn tại tạm thời. Bộ điều khiển phải giới hạn rủi ro va chạm khi phép đo và dự đoán đều không chắc chắn, và phải làm việc đó trong vài chục mili giây của một chu kỳ điều khiển.
+
+Điều khiển dự báo mô hình (MPC) ràng buộc xác suất phát biểu trực tiếp yêu cầu thứ nhất: xác suất va chạm phải nằm dưới một ngưỡng, cho từng vật cản và từng bước~\cite{zhu2019} hoặc cho tất cả cùng lúc~\cite{castillo2020}. Trong hành lang, việc tiến lên là khó khăn thứ hai. Một máy bay an toàn nhưng cứ chờ trước vật cản thì không hoàn thành nhiệm vụ; trong đám đông, lỗi này được gọi là hiện tượng đóng băng~\cite{trautman2010}. Phần lớn thất bại của bộ điều khiển đầy đủ của chúng tôi thuộc loại này. Một nguyên nhân chính nằm ngoài bộ tối ưu: bộ lập dẫn hướng xét lại ở mỗi bước xem nên vượt vật cản từ bên nào có thể giữ máy bay mãi trước vật cản. Còn va chạm thì phụ thuộc vào việc chuyển động của vật cản được dự đoán tốt đến đâu.
+
+Bài báo này mô tả một kiến trúc hoàn chỉnh giải quyết cả hai vấn đề. Các đóng góp là:
+\begin{itemize}
+\item một kiến trúc kết hợp dự đoán vật cản theo mô hình dao động, bộ lập dẫn hướng có quy tắc giữ lối đi, NMPC ràng buộc xác suất với rủi ro chia đều, và bộ lọc an toàn kiểm tra tổng rủi ro (Mục~\ref{sec:arch});
+\item một phép kiểm tra cho bộ lọc dựa trên tổng rủi ro, cùng lập luận rằng nó chứng nhận cùng một cận như cách chia đều, loại ít kế hoạch hơn và không cần biến cho việc phân bổ (Mục~\ref{sec:filter});
+\item một quy tắc giữ lối đi cho phần dẫn hướng, xây từ hai ý tưởng đã biết là thời gian khóa và kiểm tra tiến độ, và so sánh nó với cách chiết khấu chi phí trong cùng bộ lập;
+\item một nghiên cứu mô phỏng ghép cặp với đề cương viết trước, đo tác động của các lựa chọn chính và đóng góp của từng khối, kể cả những khối không giúp ích (Mục~\ref{sec:setup}--\ref{sec:results}).
+\end{itemize}
+Từng kỹ thuật riêng lẻ đều đã biết. Điểm mới là sự kết hợp của chúng trong một bộ điều khiển thời gian thực cho quadrotor và bằng chứng về đóng góp của từng phần. Mọi kết quả đều là mô phỏng. Mã nguồn, đề cương và dữ liệu gốc đi kèm bài báo.
+
+\input{related}
+\input{system}
+\input{setup}
+\input{results}
+\hyphenpenalty=50
+\bibliographystyle{IEEEtran}
+\bibliography{../tex/refs}
+\end{document}

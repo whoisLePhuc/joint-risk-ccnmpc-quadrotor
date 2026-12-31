@@ -1,0 +1,27 @@
+% Seen from above, flight from left to right as in the plots of the flown paths.
+\begin{tikzpicture}[x=1cm,y=1cm,
+ v/.style={circle,draw=white,line width=0.4pt,fill=accent,inner sep=1.9pt},t/.style={circle,fill=ink,inner sep=1.5pt},o/.style={circle,draw=ink,line width=0.6pt,fill=white,inner sep=1.3pt},
+ p/.style={accent,densely dotted,line width=0.8pt},a/.style={->,draw=ink,line width=0.7pt}]
+\foreach \i/\c in {0/{(a) nhìn thấy điểm},2.98/{(b) bị chặn: giữ làn},5.96/{(c) không tiến: đổi}} {
+ \begin{scope}[shift={(\i,0)}]
+  \foreach \y in {0.25,0.5,...,2.1} \foreach \x in {0.95,1.35,...,2.7} \fill[black!20] (\x,\y) circle (0.5pt);
+  \draw[inkb,line width=0.8pt] (0,0) -- (2.75,0) (0,2.3) -- (2.75,2.3);
+  \node at (1.375,-0.27) {\c};
+ \end{scope}}
+% (a)
+\fill[fixed] (1.2,0.95) rectangle (1.6,1.45);
+\node[v] (a) at (0.35,0.6) {}; \node[t,label={[inner sep=2pt]below:điểm đích}] (at) at (2.1,0.62) {};
+\draw[p] (a) .. controls (0.9,0.32) and (1.5,0.32) .. (at) -- (2.7,1.2); \draw[a] (a) -- (at);
+% (b)
+\begin{scope}[shift={(2.98,0)}]
+\fill[moving!18] (1.2,0.15) rectangle (1.6,1.8); \fill[moving] (1.2,0.75) rectangle (1.6,1.35); \draw[<->,draw=moving!70!black,line width=0.6pt] (1.75,0.2) -- (1.75,1.75);
+\node[v] (b) at (0.35,1.15) {}; \node[t] (bt) at (0.75,2.0) {}; \draw[p] (b) -- (0.75,2.0) -- (1.8,2.03) -- (2.7,1.4); \draw[a] (b) -- (bt);
+\node[align=left,anchor=north west,inner sep=0pt] at (0.12,0.72) {giữ làn\\\SI{4}{s}};
+\end{scope}
+% (c)
+\begin{scope}[shift={(5.96,0)}]
+\fill[moving!18] (1.2,0.5) rectangle (1.6,2.15); \fill[moving] (1.2,1.5) rectangle (1.6,2.1); \draw[<->,draw=moving!70!black,line width=0.6pt] (1.75,0.55) -- (1.75,2.1);
+\node[v] (c) at (0.72,1.6) {}; \node[o] (co) at (1.0,2.0) {}; \node[t] (ct) at (1.0,0.3) {}; \draw[p] (c) -- (1.0,0.3) -- (1.8,0.27) -- (2.7,0.9); \draw[a] (c) -- (ct);
+\draw[|<->|,draw=ink,line width=0.5pt] (0.14,0.3) -- (0.14,2.0); \node[inner xsep=0pt,inner ysep=1.5pt,fill=white] at (0.36,0.72) {$\ge\SI{0.8}{m}$};
+\end{scope}
+\end{tikzpicture}
