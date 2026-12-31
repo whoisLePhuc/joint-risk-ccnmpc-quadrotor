@@ -1,0 +1,88 @@
+\section{Problem and Model}\label{sec:model}
+\subsection{Vehicle and task}
+\begin{figure*}[t]\centering\includegraphics[width=0.97\textwidth]{fig_scene}
+\caption{The simulated task, rendered from the flight of Fig.~\ref{fig:example}(b) at \SI{13.3}{s}. In (a) the ceiling and the near wall are hidden, the inset enlarges the vehicle, and the grey line on the floor is the shadow of the path. (b) shows the Crazyflie~2 model alone with its body frame.}\label{fig:scene}\end{figure*}
+Fig.~\ref{fig:scene} shows the task. The state $x=(p,v,q,\omega)\in\mathbb R^{13}$ holds position, velocity, unit quaternion, and body rates; the input $u=(\Delta T,\tau)\in\mathbb R^4$ holds the deviation of the thrust from hover and three torques, both bounded. The model is
+\begin{equation}\label{eq:dyn}\begin{aligned}
+\dot p&=v, & \dot v&=\tfrac{mg+\Delta T}{m}R(q)e_3-ge_3-d_vv,\\
+\dot q&=\tfrac12\Omega(\omega)q, & J\dot\omega&=\tau-\omega\times J\omega-D_\omega\omega ,
+\end{aligned}\end{equation}
+with mass $m$, inertia $J$, gravity $g$, rotation matrix $R(q)$, vertical unit vector $e_3$, quaternion rate matrix $\Omega$, and linear drag $d_v$, $D_\omega$. It is discretised by a fourth-order Runge--Kutta step of $\Delta t=\SI{50}{ms}$. The vehicle must fly through a corridor to a goal without touching walls or obstacles, some of which move. The controller knows the shape and identity of each obstacle and whether it can move. It measures the positions of all obstacles with noise in every step; their motion is unknown.
+
+\subsection{Collision risk}
+Obstacle $s$ is a box, enclosed in its circumscribed ellipsoid, whose semi-axes are enlarged by \SI{0.25}{m} (vehicle radius and margin). With its inverse shape matrix $S_s$, the scaled distance $d_{k,s}=\|S_s(p_k-o_{k,s})\|$ equals $1$ on the boundary. Let $a_{k,s}=S_s(p_k-o_{k,s})/d_{k,s}$ and let $P_{k,s}$ be the sum of the predicted position covariances of vehicle and obstacle. Linearising
+the boundary gives~\cite{zhu2019}
+\begin{equation}\label{eq:risk}
+p_{k,s}=\Phi\!\left(\frac{1-d_{k,s}}{\sigma_{k,s}}\right),\qquad \sigma_{k,s}^2=a_{k,s}^{\!\top}S_sP_{k,s}S_s\,a_{k,s} ,
+\end{equation}
+with the standard normal distribution function $\Phi$. In the optimiser, $\sigma_{k,s}$ is evaluated along the previous plan and held fixed during a step.
+The horizon has $N=20$ stages and covers the $K=10$ obstacles that come closest to a predicted path in the metric $d$, hence $n=200$ pairs, which we collect in one index $i$. By Boole's inequality
+\begin{equation}\label{eq:joint}
+\textstyle\sum_{i=1}^np_i\le\varepsilon=0.10
+\end{equation}
+bounds the predicted probability of a collision with these obstacles over \emph{one horizon} under this model. It is not a bound for a whole flight.
+
+\section{Control Architecture}\label{sec:arch}
+\begin{figure*}[t]\centering\input{fig_block}
+\caption{Control architecture. Blue: harmonic prediction, commitment, uniform shares, and sum test; thick lines: main signal path. The loop runs once per \SI{50}{ms} step; the optimiser and the filter iterate inside it. $g$: target; $U,\bar x$: planned inputs and states; $u_0$: first input of the plan; $\lambda,\rho$: multipliers and penalty weight of the constraints.}\label{fig:block}\end{figure*}
+Fig.~\ref{fig:block} shows the loop. It runs at \SI{20}{Hz} and is written in C99 without external libraries.
+
+\subsection{Estimation and prediction}
+An error-state Kalman filter~\cite{sola2017} estimates the vehicle state. A moving obstacle is assumed to oscillate about an unknown centre. For each axis an extended Kalman filter estimates $\xi=(o,\dot o,c,\theta)$: position, velocity, centre, and squared frequency $\theta=\varpi^2$, clipped to $[0,16]\,\si{rad^2/s^2}$. Its transition is
+\begin{equation}\label{eq:harm}\begin{aligned}
+o^+&=c+(o-c)\cos\varpi\Delta t+\tfrac{\dot o}{\varpi}\sin\varpi\Delta t,\\
+\dot o^+&=-(o-c)\,\varpi\sin\varpi\Delta t+\dot o\cos\varpi\Delta t,
+\end{aligned}\end{equation}
+with constant $c$ and $\theta$. For $\theta\to0$ it becomes the constant-velocity model, so an axis without oscillation is a special case. The filter uses past measurements only and starts from the first one. The mean and the $4\times4$ covariance are propagated over the horizon with the Jacobian of \eqref{eq:harm} and enter \eqref{eq:risk}. One measurement variance for all obstacles is adapted from
+the innovations of the fixed ones~\cite{mehra1970}. Fixed obstacles use a constant-velocity filter.
+
+\subsection{Guidance with commitment}\label{sec:guide}
+The guidance gives the optimiser a position target. It finds a path over 15 lateral lanes and nine layers up to \SI{2.85}{m} ahead by dynamic programming. The cost of a path penalises a small clearance to the predicted obstacles, lateral motion, the distance from the goal's lane, and, weakly, the distance from the lane preferred at the previous step. Above or below a low box ahead the path changes its height. The target is
+the farthest point of this path within \SI{2.4}{m} that can be reached on a clear straight line; we call such a point visible.
+
+\begin{figure}[t]\centering\input{fig_commit}
+\caption{Guidance rule, seen from above (schematic, not to scale). Flight from left to right. Blue: vehicle; black: target; dotted: preferred path; grey: fixed, green: moving obstacle with its sweep. (a) The target is the farthest visible point. (b) No point is visible: a lane is chosen and kept for \SI{4}{s}. (c) The vehicle advanced less than \SI{0.5}{m}: the target moves to a lane at least \SI{0.8}{m} from the old one (open circle).}\label{fig:commit}\end{figure}
+If no point is visible (Fig.~\ref{fig:commit}), the target is \SI{0.25}{m} ahead in the lane that the path prefers. Moving obstacles change this preference often, and a vehicle that follows each change can oscillate in front of an obstacle without advancing. We therefore commit: a lane chosen in this situation is used whenever the view is blocked during the next $T_c=\SI{4}{s}$. At the first blocked step after that, a
+new lane is chosen. If the vehicle has advanced less than \SI{0.5}{m} since the last choice and the path again prefers a lane within \SI{0.8}{m} of the old one, the cheapest lane farther away is taken instead. Whenever a point is visible, the guidance follows it.
+
+\subsection{Optimiser}
+The NMPC minimises
+\begin{equation}
+\begin{split}J={}&\textstyle\sum_{k=0}^{N}c_k\bigl(\|p_k-g\|_{W_p}^2+\|v_k\|_{W_v}^2+\|\omega_k\|_{W_\omega}^2\\&+w_q(1-(q_k^{\!\top}\bar q_k)^2)\bigr)+J_u+J_s\end{split}
+\end{equation}
+over the $N$ inputs, where $g$ now denotes the target, $\bar q_k$ a heading reference, $c_k=1$ and $c_N=6$. $J_u$ weighs inputs and their increments. $J_s$ holds soft penalties for walls, tilt, speed, the field of view of a forward camera, and $d<1.14$ ($1.20$ for moving obstacles). The risk constraints are
+\begin{equation}\label{eq:share}
+p_i(U)\le\varepsilon/n,\qquad i=1,\dots,n ,
+\end{equation}
+i.e.\ uniform shares of the budget. They are enforced by an augmented Lagrangian~\cite{bertsekas1999} with at most three multiplier updates; the inner problems are treated by a projected gradient method with spectral step lengths~\cite{birgin2000} and adjoint gradients. Each step starts from the shifted previous plan or, if that is worse, from a rollout towards the target. The number of iterations is bounded, so \eqref{eq:share} is a target and not a guarantee. Table~\ref{tab:param} lists the parameters.
+
+\textbf{Optimised allocation.} For comparison we also implemented a form of the constraint in which the shares $\delta_i$ are decision variables: $p_i(U)\le\delta_i$ with $\underline\delta\le\delta_i\le\bar\delta$ and $\sum_i\delta_i\le\varepsilon$, where the bounds are those of \eqref{eq:sumtest}. Inputs and shares are optimised together.
+
+\subsection{Correction and safety filter}\label{sec:filter}
+A term of sliding-mode type~\cite{slotine1991} corrects the thrust and the torques of the plan. With $s_v=\Lambda_p(\bar p-\hat p)+(\bar v-\hat v)$ and $s_\omega=\Lambda_qe_q+(\bar\omega-\hat\omega)$, where hats denote the estimated state, bars the state that the previous step predicted for now, $e_q$ the attitude error, and $\Lambda_p,\Lambda_q$ diagonal gains, it adds
+\begin{equation}
+\delta u_j=k_js_j+\eta_j\tanh(s_j/\phi_j)
+\end{equation}
+to the thrust (from the vertical part of $s_v$) and to the torques (from $s_\omega$, with a small lateral term from $s_v$), with gains $k_j,\eta_j$ and boundary layers $\phi_j$.
+
+The filter, in the spirit of~\cite{wabersich2021}, checks the corrected command before it is applied. It simulates the command, two steps of tracking the plan, and then the rest of the plan or one of six braking and escape manoeuvres. A trajectory is accepted if it stays off the walls, keeps every predicted mean outside its ellipsoid, and passes the \emph{sum test}
+\begin{equation}\label{eq:sumtest}
+\max_ip_i\le\bar\delta,\qquad \textstyle\sum_i\max\{\underline\delta,p_i\}\le\varepsilon ,
+\end{equation}
+with $\bar\delta=0.005$ and $\underline\delta=10^{-4}$. Otherwise the filter tries convex combinations of the command and the plan's first input, and then of this input and each manoeuvre. If nothing passes, it applies the option with the smallest sum of clearance and risk penalties among the manoeuvres, a return to the centre of the corridor, and the plan (\emph{emergency step}). An emergency step has not passed the test.
+
+\begin{figure}[t]\centering\input{fig_tests}
+\caption{Risks accepted by the two tests, for two pairs (schematic; the lower bound $\underline\delta$ is left out). Both sets keep the total risk within the budget $\varepsilon$; the set of the sum test contains that of the share test if $\varepsilon/n\le\bar\delta$.}\label{fig:tests}\end{figure}
+\textbf{Why the two criteria differ.} It would be natural to check \eqref{eq:share} in the filter too (\emph{share test}). But \eqref{eq:sumtest} already implies \eqref{eq:joint}, which is all that \eqref{eq:share} certifies, and for $\underline\delta\le\varepsilon/n\le\bar\delta$ every plan that satisfies \eqref{eq:share} passes \eqref{eq:sumtest}. The share test only rejects more plans for the same bound. Nor is a variable for the
+allocation needed: risks $\delta_i\in[\underline\delta,\bar\delta]$ with $p_i\le\delta_i$ and $\sum_i\delta_i\le\varepsilon$ exist if and only if \eqref{eq:sumtest} holds (take $\delta_i=\max\{\underline\delta,p_i\}$). Fig.~\ref{fig:tests} shows the two accepted sets for two pairs. The uniform shares thus serve as a conservative target for a solver that stops early, and the sum test lets pairs with a low risk make up for pairs above their share.
+
+\begin{table}[t]\centering\caption{Parameters of the controller (SI units; vectors in the order $x,y,z$ or roll, pitch, yaw).}\label{tab:param}
+\scriptsize\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.74\columnwidth}@{}}\toprule
+vehicle & $m=0.027$; $J=\operatorname{diag}(2.40,2.40,3.23)\,10^{-5}$; $d_v=0.30$; $D_\omega=\operatorname{diag}(4,4,1)\,10^{-5}$; $|\Delta T|\le0.085$; $|\tau|\le(2,2,0.4)\,10^{-3}$\\
+cost & $W_p=(2.2,2.2,3)$; $W_v=(1.5,1.5,1.8)$; $W_\omega=(2,2,0.5)$; $w_q=80$; inputs $(0.05,10,10,5)$; increments $(0.05,120,120,20)$\\
+penalties & walls $3\cdot10^5$ from \SI{0.30}{m} ($z$: \SI{0.28}{m}); clearance $9000\,(1+1.5e^{-0.35(k-1)})$; tilt 2000 from $\cos<0.68$; speed from \SI{1.95}{m/s}; camera \ang{87}$\times$\ang{58}, \SI{3}{m}\\
+solver & $\rho=4\cdot10^5$, tripled up to $4\cdot10^6$ on slow progress; $\lambda\in[0,2\cdot10^6]$; 16--34 iterations, then 6--20 per multiplier update\\
+harmonic EKF & process noise: acceleration 0.15, centre 0.01, $\theta$ 0.05; start: $\theta=2$, standard deviations $(0.054,1,0.6,4)$\\
+sliding mode & $\Lambda_p=(1,1,1.5)$; $\Lambda_q=(2.5,2.5,1.8)$; thrust $k=0.6m$, $\eta=0.2m$, $\phi=0.12$; torques $k=(12,12,3.5)\,10^{-5}$, $\eta=(8,8,2)\,10^{-5}$, $\phi=0.15$\\
+guidance & lanes $|x|\le1.06$; required clearance 0.50, preferred 0.88\\
+filter & weights of the combinations 0.25, 0.5, 0.75, 1; six target velocities: hover, away from the obstacles, left, right, back, up\\\bottomrule\end{tabular}\end{table}

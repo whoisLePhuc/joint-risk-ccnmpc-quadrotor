@@ -1,0 +1,40 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,siunitx,cite,microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[table]{xcolor}\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\input{style}
+\makeatletter\newcommand\tinput[1]{\@@input #1 }\makeatother % \input that is allowed at the start of a table row
+\begin{document}
+\title{Harmonic Obstacle Prediction and Committed Guidance for Chance-Constrained Quadrotor NMPC among Moving Obstacles}
+\author{\IEEEauthorblockN{Author names and affiliations to be added}}
+\maketitle
+
+\begin{abstract}
+A quadrotor that flies through a narrow corridor with moving obstacles must limit its collision risk without coming to a halt. We present a control architecture for this task. Extended Kalman filters predict obstacles that oscillate with unknown frequency. A guidance planner supplies the target; if no point of its path can be reached in a straight line, it keeps one side for \SI{4}{s} and changes it if the vehicle has not advanced.
+A chance-constrained nonlinear model predictive controller (NMPC) aims at equal shares of a joint risk budget, a sliding-mode term corrects its command, and a safety filter accepts the command if the summed predicted risk is within the budget. In paired simulations with hypotheses written in advance, 96.7\,\% of the flights on a fixed map and 79.2\,\% on random maps arrive on time, against 90.2 and 64.8\,\% for a baseline with optimised
+risk shares and no commitment. Testing the sum instead of equal shares gains 14 to 20 points. A block study on new seeds removes one block at a time. The NMPC alone collides in 34.2\,\% of the flights on the fixed map, the full controller in 1.5\,\%. Harmonic prediction lowers collisions there from 8.8 to 1.5\,\%. On random maps the commitment outperforms a cost discount by 9.0 points. Optimising the risk allocation changed on-time arrivals by less than 5 points, and at
+these sample sizes the safety filter showed no significant benefit. A control step takes \SI{3.3}{ms} or less on average on a desktop processor.
+\end{abstract}
+
+\section{Introduction}
+Small quadrotors can fly where larger vehicles cannot, but in a narrow passage every obstacle matters, and obstacles that move make each passage temporary. The controller has to bound the risk of a collision under uncertain measurements and predictions, and it has to do so within the few tens of milliseconds of a control period.
+
+Chance-constrained model predictive control (MPC) states the first requirement directly: the probability of a collision must stay below a bound, for each obstacle and step~\cite{zhu2019} or for all of them together~\cite{castillo2020}. In a corridor, progress is a second difficulty. A vehicle that is safe but waits in front of an obstacle fails its task, a failure known from crowds as freezing~\cite{trautman2010}. Most failures of our complete controller are of this kind. A main
+cause lies outside the optimiser: a guidance planner that reconsiders at every step on which side to pass an obstacle can keep the vehicle in front of it. Collisions, in turn, depend on how well the motion of the obstacles is predicted.
+
+This paper describes a complete architecture that addresses both. The contributions are:
+\begin{itemize}
+\item an architecture that joins harmonic obstacle prediction, a guidance planner with a commitment rule, a chance-constrained NMPC with uniform risk shares, and a safety filter that tests the sum of the risks (Section~\ref{sec:arch});
+\item a test for the filter that uses the sum of the risks, with the argument that it certifies the same bound as uniform shares, rejects fewer plans, and needs no variables for the allocation (Section~\ref{sec:filter});
+\item a commitment rule for the guidance, built from two known ideas, a blocking time and a progress check, and its comparison with a cost discount in the same planner;
+\item a paired simulation study with a protocol written in advance, which measures the effect of the main choices and the contribution of each block, including those that did not help (Sections~\ref{sec:setup}--\ref{sec:results}).
+\end{itemize}
+The single techniques are known. What is new is their combination in one real-time controller for a quadrotor and the evidence on what each part contributes. All results are simulations. Code, protocol, and raw data accompany the paper.
+
+\input{related}
+\input{system}
+\input{setup}
+\input{results}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

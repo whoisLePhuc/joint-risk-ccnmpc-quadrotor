@@ -1,0 +1,18 @@
+% Accepted sets of the two tests for two risks. Unit: budget = 2.4 cm.
+\begin{tikzpicture}[x=2.4cm,y=2.4cm,>={Stealth[length=1.6mm,width=1.3mm]}]
+\fill[wash] (0,0) -- (0.8,0) -- (0.8,0.2) -- (0.2,0.8) -- (0,0.8) -- cycle;
+\fill[accent!28] (0,0) rectangle (0.5,0.5);
+\draw[other,line width=0.9pt] (0.5,0) -- (0.5,0.5) -- (0,0.5);
+\draw[accent,line width=0.9pt] (0.8,0) -- (0.8,0.2) -- (0.2,0.8) -- (0,0.8);
+\draw[inkb,densely dotted,line width=0.5pt] (0.2,0.8) -- (0,1) (0.8,0.2) -- (1,0);
+\draw[->,draw=ink,line width=0.5pt] (0,0) -- (1.13,0) node[right,inner sep=2pt] {$p_1$};
+\draw[->,draw=ink,line width=0.5pt] (0,0) -- (0,1.13) node[above,inner sep=2pt] {$p_2$};
+\foreach \v/\n in {0.5/{\varepsilon/2},0.8/{\bar\delta},1/{\varepsilon}} {\draw[ink,line width=0.5pt] (\v,0) -- (\v,-0.025) node[below,inner sep=1.5pt] {$\n$}; \draw[ink,line width=0.5pt] (0,\v) -- (-0.025,\v) node[left,inner sep=1.5pt] {$\n$};}
+\node[circle,fill=ink,inner sep=1.2pt] (q) at (0.67,0.12) {};
+\node[anchor=west,align=left,inner sep=1pt] (tq) at (1.3,0.24) {low total risk, but one\\pair above its share};
+\draw[inkb,line width=0.5pt] (q) -- (tq.west);
+\node[anchor=west,align=left,text=other!85!black,inner sep=1pt] (ts) at (1.3,0.62) {share test: $p_i\le\varepsilon/n$};
+\draw[other,line width=0.5pt] (0.5,0.42) -- (ts.west);
+\node[anchor=west,align=left,text=accent,inner sep=1pt] (tt) at (1.3,0.97) {sum test: $\sum_ip_i\le\varepsilon$\\and $p_i\le\bar\delta$};
+\draw[accent,line width=0.5pt] (0.35,0.65) -- (tt.west);
+\end{tikzpicture}

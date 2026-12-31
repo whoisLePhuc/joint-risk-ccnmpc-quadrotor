@@ -1,0 +1,75 @@
+\section{Results}\label{sec:results}
+\begin{table*}[t]\centering\caption{Allocation in the optimiser, filter test, and commitment (\%, 600 flights per cell, same seeds). On time: arrived within \SI{55}{s} (fixed) or \SI{60}{s} (random); final: arrived within twice this time; collision: over the whole flight. Shaded: the proposed controller. The first row is the baseline.}\label{tab:main}
+\footnotesize\begin{tabular}{@{}lllrrrrrr@{}}\toprule
+ & & & \multicolumn{3}{c}{fixed map} & \multicolumn{3}{c}{random maps}\\
+allocation & filter test & commitment & on time & final & collision & on time & final & collision\\\midrule
+\tinput{tab_main.tex}\bottomrule\end{tabular}\end{table*}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_example}
+\caption{One random map (seed 8008) and one disturbance realisation, flown by (a) the baseline and (b) the proposed controller. Without commitment the vehicle stays in front of an obstacle until about \SI{117}{s} while its target jumps between two lanes (c). Square: position after \SI{120}{s}; obstacles are drawn at $t=0$; moving ones without a band move vertically. Dots on the paths: every \SI{5}{s}. It is the first seed where (a) does not arrive and (b) is on time, an illustration
+and not evidence.}\label{fig:example}\end{figure}
+\subsection{Commitment, filter test, and allocation}
+The proposed controller arrives on time in 96.7\,\% of the flights on the fixed map and in 79.2\,\% on random maps (Table~\ref{tab:main}). The baseline, which optimises the allocation and does not commit, reaches 90.2 and 64.8\,\%; the differences are 6.5 points $[3.7,9.3]$ and 14.3 $[10.7,18.0]$ (Holm $p<0.001$).
+
+\textbf{Commitment} adds 10.0 points $[7.0,13.2]$ on the fixed map and 15.8 $[12.0,19.5]$ on random maps (Holm $p<0.001$). On the fixed map it saves time only, since nearly every flight arrives in the end. On random maps the final rate also rises, by 11.8 points $[8.3,15.3]$: the rule frees vehicles that would stay in front of an obstacle. Fig.~\ref{fig:example} shows such a case. With 10 and 18 obstacles the gain is
+12.3 points $[8.7,16.3]$ and 14.3 $[9.0,19.7]$ (300 seeds each).
+
+\textbf{Filter test.} With commitment, the sum test has 14.0 points $[10.8,17.2]$ and 19.7 $[16.2,23.2]$ more on-time arrivals than the share test (Holm $p<0.001$). The share test rejects more commands: it ends in an emergency step in 3.2 and 2.2\,\% of the control steps, the sum test in 0.3 and 0.2\,\%. In on-time arrivals we found no interaction with the commitment (intervals of about $\pm5$ points). In final arrivals on random maps the two gains
+overlap by 5.3 points $[1.3,9.5]$.
+
+\textbf{Allocation.} With commitment and the sum test, an optimised allocation is equivalent to uniform shares within the margin of $\pm5$ points fixed in advance: $-1.0$ (90\,\% interval $[-2.8,0.8]$) and $-0.5$ $[-2.8,1.7]$. This supports the uniform shares.
+
+No contrast in collision rate is significant in this experiment; the rates are at most 0.8\,\%.
+
+\subsection{What each block contributes}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_blocks}
+\caption{Block study: the full controller and variants with one block removed or replaced (400 flights per point, 95\,\% Wilson intervals). Filled: fixed map; open: random maps; blue: the full controller. \emph{NMPC alone}: constant-velocity prediction, no guidance planner, no commitment, no sliding-mode term, no filter; the penalties of the cost remain.}\label{fig:blocks}\end{figure}
+\begin{table}[t]\centering\caption{Block study: full controller minus variant, in percentage points (400 pairs, 95\,\% intervals, Holm-corrected $p$ within each outcome).}\label{tab:contrasts}
+\setlength{\tabcolsep}{1.6pt}\scriptsize\begin{tabular}{@{}lrrrr@{}}\toprule
+variant & on time & $p$ & collision & $p$\\\midrule
+\tinput{tab_contrasts.tex}\bottomrule\end{tabular}\end{table}
+On new seeds the proposed controller arrives on time in 93.0 and 80.8\,\% of the flights. Its advantage over the baseline is 15.8 points $[11.2,20.2]$ on random maps and 3.8 $[0.0,7.5]$ on the fixed map, where it is not significant (uncorrected $p=0.06$). The NMPC alone reaches 38.8 and 51.2\,\% and collides in 34.2 and 11.0\,\% of the flights, against 1.5 and 0.2\,\% (Fig.~\ref{fig:blocks}). Table~\ref{tab:contrasts} separates the blocks.
+
+\textbf{Sliding-mode term.} Its removal costs the most on-time arrivals in both scenes. On the fixed map nearly all flights without it still arrive, but \SI{13.5}{s} later on average ($[12.8,14.2]$). On random maps the final rate falls too, from 88.2 to 69.2\,\%. We expected the term to improve the tracking of the plan, but it does not. In 20 pilot flights per scene the velocity error with respect to the plan was the same with and without it
+(\SI{0.07}{m/s}), and the error of the body rates was five times larger with it. What changes is the speed: 0.80 against \SI{0.65}{m/s} on the fixed map, 0.84 against \SI{0.63}{m/s} on random maps. The term thus acts as an additional gain that makes a cautious plan faster.
+
+\textbf{Guidance planner.} If the target is simply the goal, more than a third of the flights do not arrive even in twice the time, and collisions on the fixed map rise to 7.0\,\%. The flights that do arrive are faster, \SI{29}{s} on average instead of \SI{47}{s} on the fixed map: the planner trades speed for arrivals.
+
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig_prediction}
+\caption{Obstacle prediction over the horizon of \SI{1}{s}, computed with the filters of the controller. (a), (b) One obstacle of the fixed map and predictions made at the marked times. (c) Root-mean-square error over all moving axes of the fixed map (\SI{55}{s}, 20 noise realisations, first \SI{5}{s} left out).}\label{fig:prediction}\end{figure*}
+\textbf{Harmonic prediction} is more accurate than constant velocity (Fig.~\ref{fig:prediction}): \SI{1}{s} ahead, the root-mean-square error on the fixed map is \SI{0.15}{m} instead of \SI{1.03}{m}. It lowers the collision rate on the fixed map from 8.8 to 1.5\,\% and adds 17.2 points of on-time arrivals. On random maps, where fewer obstacles move, neither effect is significant, contrary to our prediction.
+
+The simulated obstacles of this test follow the model of the filter. We therefore repeated it with obstacles that stop at both ends of their path and move at two different constant speeds between them, which no sinusoid describes. The error \SI{1}{s} ahead grows to \SI{0.24}{m}, still far below the \SI{1.10}{m} of constant velocity. On the fixed map the proposed controller had no collision in 400 flights, against 20.5\,\% with constant velocity ($-20.5$ $[-24.5,-16.8]$, Holm $p<0.001$), and 35.5 points $[30.2,40.5]$ more on-time arrivals. We had
+predicted a smaller gain than for the sinusoid; it was larger. On random maps we again found no significant difference ($0.0$ $[-4.0,4.0]$ on time).
+
+\textbf{Timed commitment or cost discount.} As an alternative to our rule we implemented the consistency rule of~\cite{degroot2025tmpc} inside the same planner: the cost of the lane chosen before is multiplied by a factor. The best of six values on pilot seeds was 0.05, with little change between 0.001 and 0.2. On random maps the timed rule has 9.0 points $[4.5,13.5]$ more on-time arrivals; on the fixed map the difference is not significant. This compares two rules
+in our planner, not our controller with that of~\cite{degroot2025tmpc}, which optimises several classes in parallel.
+
+\textbf{Parts of the commitment.} On random maps the hold alone adds 9.0 points $[5.2,12.8]$ over no commitment (Holm $p<0.001$), and the change of side after a hold without progress adds another 4.5 $[1.2,8.0]$ (Holm $p=0.03$). On the fixed map only the hold has an effect, 5.2 $[1.5,9.2]$ (Holm $p=0.03$). The gain is also present without the sliding-mode term: there the commitment adds 16.8 points $[12.0,21.5]$ on random maps and 6.8 $[2.2,11.5]$ on the fixed map.
+
+\textbf{Safety filter.} Removing the filter made neither outcome significantly worse. On the fixed map collisions were 2.5\,\% without it and 1.5\,\% with it; on random maps the flights without it were slightly more often on time (2.5 points $[0.8,4.5]$, Holm $p=0.05$). After seeing this we asked whether the filter helps when another block is missing, and flew the variants with constant velocity and without guidance also without filter. None of the eight
+contrasts is significant. The largest is a reduction of collisions by 5.2 points $[1.0,9.8]$ with constant velocity on the fixed map (Holm $p=0.21$), which we had predicted but cannot confirm.
+
+\subsection{Dependence on the time limit}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_arrival}
+\caption{Share of the flights that have arrived, over the flight time (block study, 400 flights per curve). Dashed: the planned limit for an arrival on time. Flights that collide or get stuck never arrive.}\label{fig:arrival}\end{figure}
+The limits of 55 and \SI{60}{s} were fixed before the runs, but they are a choice. Fig.~\ref{fig:arrival} shows the arrivals for every limit, and we repeated the comparisons with limits \SI{10}{s} shorter and longer. On random maps the significant differences stay at all three limits; with \SI{70}{s} harmonic prediction also shows a small gain there. On the fixed map nearly every flight with guidance arrives in the end, so the differences are differences in arrival time: with \SI{65}{s} the effects of the commitment and of the filter test vanish, and with
+\SI{45}{s} the variant without guidance is ahead, because its successful flights are fast. At \SI{45}{s} the equivalence of the allocations does not hold either ($-5.8$ $[-10.7,-1.0]$ for the optimised one).
+
+\subsection{Computing time}
+We timed the complete controller step in one process on a desktop processor (Intel Core i7-14700) for ten seeds per scene. It takes \SI{3.3}{ms} on average on the fixed map and \SI{1.5}{ms} on random maps; the mean over flights of the 99th percentile is 12.8 and \SI{3.6}{ms}. On random maps no step exceeded the period of \SI{50}{ms}. On the fixed map 14 of 9163 steps did (0.15\,\%, longest \SI{104}{ms}). The baseline takes
+3.1 and \SI{2.4}{ms}. An embedded processor was not tested.
+
+\section{Discussion}
+\textbf{Where the performance comes from.} The largest effects come from around the optimiser: the sliding-mode term, which speeds the vehicle up, the guidance planner, the prediction on the fixed map, and the commitment. The optimiser alone, with the same risk constraints but constant-velocity prediction, collides often. How the risk budget is divided inside the optimiser made no difference beyond our margin, whereas the test applied to its result matters.
+
+\textbf{An open question.} The effect of the sliding-mode term suggests that the plans are slower than they need to be. The bounded number of iterations and the weights of the cost are possible reasons; we did not separate them. The filter checks the corrected command, so the risk test covers the term, but a plan that is fast by itself would be the cleaner solution.
+
+\textbf{The role of the filter.} The filter was meant to guard against plans that violate their constraints. With the share test it gives 14 to 20 points fewer on-time arrivals than with the sum test. With the sum test it costs at most 2.5 points against no filter, but we did not measure a significant safety benefit. We keep it because every command that passes has a bounded predicted risk, and because 400 flights per cell cannot show an effect on rare
+events: 6 collisions in 400 flights are compatible with rates between 0.7 and 3.2\,\%. A user who needs the simplest controller could omit it on this evidence.
+
+\textbf{Limitations.} All results are simulations of one vehicle in one corridor with white disturbances and one generator of random maps; results on the fixed map describe one map only. The controller knows the shapes and identities of the obstacles and measures all of them in every step; perception from images is not modelled. The bound \eqref{eq:joint} holds for one horizon under a Gaussian, linearised model; it is not the collision probability of a flight. The constants of the commitment were tuned on maps from the same
+generator and with more effort than the cost discount. We compared alternatives inside our own architecture and not with a complete controller of another group. With 18 random obstacles 47\,\% of the flights still do not arrive on time. No hardware was used.
+
+\section{Conclusion}
+We presented a real-time architecture for quadrotor flight among moving obstacles, which joins harmonic obstacle prediction, a guidance planner that keeps a side for a fixed time and leaves it without progress, a chance-constrained NMPC with uniform risk shares, and a filter that tests the sum of the risks. In simulation it arrives on time in 93 to 97\,\% of the flights on a dense fixed map and in 79 to 81\,\% on random maps with 14 obstacles, with collisions in at most 1.5\,\%.
+Guidance, commitment, and the sliding-mode term increased the on-time arrivals in both scenes, harmonic prediction on the fixed map; a benefit of the safety filter could not be shown. The next steps are flights with a real vehicle, a comparison with a planner that optimises several passages in parallel, and a solver whose plans need no additional gain.

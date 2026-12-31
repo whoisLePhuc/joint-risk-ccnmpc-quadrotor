@@ -1,0 +1,85 @@
+motion,model,ahead_s,rmse_m
+sine,harmonic,0.0,0.02816
+sine,harmonic,0.05,0.03208
+sine,harmonic,0.1,0.03638
+sine,harmonic,0.15,0.04102
+sine,harmonic,0.2,0.04597
+sine,harmonic,0.25,0.0512
+sine,harmonic,0.3,0.05667
+sine,harmonic,0.35,0.06238
+sine,harmonic,0.4,0.06829
+sine,harmonic,0.45,0.07439
+sine,harmonic,0.5,0.08064
+sine,harmonic,0.55,0.08704
+sine,harmonic,0.6,0.09355
+sine,harmonic,0.65,0.10016
+sine,harmonic,0.7,0.10685
+sine,harmonic,0.75,0.1136
+sine,harmonic,0.8,0.12039
+sine,harmonic,0.85,0.12719
+sine,harmonic,0.9,0.13399
+sine,harmonic,0.95,0.14077
+sine,harmonic,1.0,0.14752
+sine,constant velocity,0.0,0.09991
+sine,constant velocity,0.05,0.12695
+sine,constant velocity,0.1,0.15726
+sine,constant velocity,0.15,0.19056
+sine,constant velocity,0.2,0.22666
+sine,constant velocity,0.25,0.26535
+sine,constant velocity,0.3,0.30646
+sine,constant velocity,0.35,0.34981
+sine,constant velocity,0.4,0.3952
+sine,constant velocity,0.45,0.44246
+sine,constant velocity,0.5,0.49139
+sine,constant velocity,0.55,0.5418
+sine,constant velocity,0.6,0.5935
+sine,constant velocity,0.65,0.64628
+sine,constant velocity,0.7,0.69994
+sine,constant velocity,0.75,0.75429
+sine,constant velocity,0.8,0.80911
+sine,constant velocity,0.85,0.86421
+sine,constant velocity,0.9,0.91938
+sine,constant velocity,0.95,0.97442
+sine,constant velocity,1.0,1.02914
+stopgo,harmonic,0.0,0.0468
+stopgo,harmonic,0.05,0.05394
+stopgo,harmonic,0.1,0.06153
+stopgo,harmonic,0.15,0.06937
+stopgo,harmonic,0.2,0.07736
+stopgo,harmonic,0.25,0.08552
+stopgo,harmonic,0.3,0.09389
+stopgo,harmonic,0.35,0.10255
+stopgo,harmonic,0.4,0.11155
+stopgo,harmonic,0.45,0.12089
+stopgo,harmonic,0.5,0.13059
+stopgo,harmonic,0.55,0.14059
+stopgo,harmonic,0.6,0.15086
+stopgo,harmonic,0.65,0.16135
+stopgo,harmonic,0.7,0.172
+stopgo,harmonic,0.75,0.18278
+stopgo,harmonic,0.8,0.19367
+stopgo,harmonic,0.85,0.20465
+stopgo,harmonic,0.9,0.21572
+stopgo,harmonic,0.95,0.22685
+stopgo,harmonic,1.0,0.23804
+stopgo,constant velocity,0.0,0.10783
+stopgo,constant velocity,0.05,0.13718
+stopgo,constant velocity,0.1,0.16994
+stopgo,constant velocity,0.15,0.20573
+stopgo,constant velocity,0.2,0.2443
+stopgo,constant velocity,0.25,0.28547
+stopgo,constant velocity,0.3,0.3291
+stopgo,constant velocity,0.35,0.37505
+stopgo,constant velocity,0.4,0.42317
+stopgo,constant velocity,0.45,0.47329
+stopgo,constant velocity,0.5,0.52523
+stopgo,constant velocity,0.55,0.57878
+stopgo,constant velocity,0.6,0.63371
+stopgo,constant velocity,0.65,0.68978
+stopgo,constant velocity,0.7,0.74676
+stopgo,constant velocity,0.75,0.80441
+stopgo,constant velocity,0.8,0.86249
+stopgo,constant velocity,0.85,0.9208
+stopgo,constant velocity,0.9,0.97913
+stopgo,constant velocity,0.95,1.03729
+stopgo,constant velocity,1.0,1.09509
