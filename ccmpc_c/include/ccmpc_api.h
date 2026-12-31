@@ -46,6 +46,13 @@ CCMPC_API void ccmpc_get_goal(double *goal_state_7);
 CCMPC_API void ccmpc_set_scenario(int scenario_id);
 CCMPC_API int  ccmpc_get_scenario(void);
 CCMPC_API void ccmpc_set_obs_motion_profile(int profile_id);
+/* Named run-time options for the paper experiments (list in ccmpc_api.c). Return 1 on success, 0 if unknown/invalid. */
+CCMPC_API int  ccmpc_set_option(CcmpcController *ctrl, const char *name, double value);
+CCMPC_API int  ccmpc_get_option(const CcmpcController *ctrl, const char *name, double *value);
+/* Scenario 2: 20 rows of (size xyz, yaw_rad, is_dynamic, center xyz, amplitude xyz, freq_hz, phase_rad). */
+CCMPC_API void ccmpc_set_custom_map(const double *map20x13);
+CCMPC_API void ccmpc_get_obs_present(int *present_20, int *is_dynamic_20);
+CCMPC_API void ccmpc_get_corridor(double *bounds_6);
 CCMPC_API void ccmpc_set_delta_max(CcmpcController *ctrl, double delta_max);
 CCMPC_API double ccmpc_get_delta_max(const CcmpcController *ctrl);
 CCMPC_API double ccmpc_get_kkt_residual(const CcmpcController *ctrl);

@@ -40,6 +40,7 @@ static const int OBS_IS_DYNAMIC_DATA[CCMPC_N_OBS] = {
 };
 
 static int g_env_scenario = CCMPC_SCENARIO_STANDARD;
+static double g_map[CCMPC_N_OBS][CCMPC_MAP_COLS];
 static int g_obs_motion_profile = 0;
 
 void env_set_obs_motion_profile(int profile_id) {
@@ -72,9 +73,19 @@ static double obs_wave(double phase_rad) {
 }
 
 void env_set_scenario(int scenario_id) {
-    g_env_scenario = (scenario_id == CCMPC_SCENARIO_NARROW)
-        ? CCMPC_SCENARIO_NARROW
+    g_env_scenario = (scenario_id == CCMPC_SCENARIO_NARROW || scenario_id == CCMPC_SCENARIO_CUSTOM)
+        ? scenario_id
         : CCMPC_SCENARIO_STANDARD;
+}
+
+void env_set_custom_map(const double map[CCMPC_N_OBS][CCMPC_MAP_COLS]) {
+    int i, j;
+    for (i = 0; i < CCMPC_N_OBS; ++i)
+        for (j = 0; j < CCMPC_MAP_COLS; ++j) g_map[i][j] = map[i][j];
+}
+
+int env_obs_present(int i) {
+    return g_env_scenario != CCMPC_SCENARIO_CUSTOM || g_map[i][6] > -50.0;
 }
 
 int env_get_scenario(void) {
@@ -120,6 +131,13 @@ static const int OBS_IS_DYNAMIC_NARROW[CCMPC_N_OBS] = {
 
 void env_get_obs_specs(double obs_sz[CCMPC_N_OBS][3], double obs_yaw_rad[CCMPC_N_OBS]) {
     int i, j;
+    if (g_env_scenario == CCMPC_SCENARIO_CUSTOM) {
+        for (i = 0; i < CCMPC_N_OBS; ++i) {
+            for (j = 0; j < 3; ++j) obs_sz[i][j] = g_map[i][j];
+            obs_yaw_rad[i] = g_map[i][3];
+        }
+        return;
+    }
     if (g_env_scenario == CCMPC_SCENARIO_NARROW) {
         for (i = 0; i < CCMPC_N_OBS; ++i) {
             for (j = 0; j < 3; ++j) obs_sz[i][j] = OBS_SZ_NARROW[i][j];
@@ -135,6 +153,10 @@ void env_get_obs_specs(double obs_sz[CCMPC_N_OBS][3], double obs_yaw_rad[CCMPC_N
 
 void env_get_obs_is_dynamic(int is_dynamic[CCMPC_N_OBS]) {
     int i;
+    if (g_env_scenario == CCMPC_SCENARIO_CUSTOM) {
+        for (i = 0; i < CCMPC_N_OBS; ++i) is_dynamic[i] = (g_map[i][4] != 0.0);
+        return;
+    }
     if (g_env_scenario == CCMPC_SCENARIO_NARROW) {
         for (i = 0; i < CCMPC_N_OBS; ++i) {
             is_dynamic[i] = OBS_IS_DYNAMIC_NARROW[i];
@@ -147,6 +169,14 @@ void env_get_obs_is_dynamic(int is_dynamic[CCMPC_N_OBS]) {
 }
 
 void env_get_obs_pos_true(double t, double obs_pos[CCMPC_N_OBS][3]) {
+    if (g_env_scenario == CCMPC_SCENARIO_CUSTOM) {
+        int i, j;
+        for (i = 0; i < CCMPC_N_OBS; ++i) {
+            double w = obs_wave(2.0 * CCMPC_PI * g_map[i][11] * t + g_map[i][12]);
+            for (j = 0; j < 3; ++j) obs_pos[i][j] = g_map[i][5 + j] + g_map[i][8 + j] * w;
+        }
+        return;
+    }
     if (g_env_scenario == CCMPC_SCENARIO_NARROW) {
         double deg2rad = CCMPC_PI / 180.0;
         obs_pos[0][0]  = -0.96; obs_pos[0][1]  =  1.95; obs_pos[0][2]  = 1.25;
@@ -213,8 +243,8 @@ void env_get_obs_pos_true(double t, double obs_pos[CCMPC_N_OBS][3]) {
 void env_get_goal_state(double goal_state[7]) {
     double c = cos(CCMPC_PI / 4.0);
     goal_state[0] = 0.0;
-    goal_state[1] = (g_env_scenario == CCMPC_SCENARIO_NARROW) ? 22.0 : 28.0;
-    goal_state[2] = (g_env_scenario == CCMPC_SCENARIO_NARROW) ? 1.25 : 1.35;
+    goal_state[1] = (g_env_scenario != CCMPC_SCENARIO_STANDARD) ? 22.0 : 28.0;
+    goal_state[2] = (g_env_scenario != CCMPC_SCENARIO_STANDARD) ? 1.25 : 1.35;
     goal_state[3] = c;
     goal_state[4] = 0.0;
     goal_state[5] = 0.0;
@@ -237,7 +267,7 @@ void env_get_start_state(double x0[CCMPC_NX]) {
 }
 
 void env_get_corridor_bounds(double bounds[6]) {
-    if (g_env_scenario == CCMPC_SCENARIO_NARROW) {
+    if (g_env_scenario != CCMPC_SCENARIO_STANDARD) {
         bounds[0] = -1.62; bounds[1] =  1.62;
         bounds[2] = -1.50; bounds[3] = 23.50;
         bounds[4] =  0.00; bounds[5] =  2.55;

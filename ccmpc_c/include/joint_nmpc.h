@@ -57,6 +57,27 @@ typedef struct {
     int    diag_direct_feas_smc_tn;
     int    diag_direct_feas_nmpc_tn;
     double diag_sigma_rel_diff_max;
+    /* Paper experiments */
+    int    filter_test;       /* CCMPC_FILTER_TEST_*: which acceptance test the safety filter uses */
+    double guide_p[3];        /* last subgoal of the guidance planner (diagnostic)                 */
+    int guide_switch;         /* 1: take another side when a hold ended without progress           */
+    double hold_y0;           /* position along the corridor when the hold began                   */
+    int hold_used;            /* 1 once a hold has been started                                    */
+    double guide_hold_s;      /* blocked view: keep the chosen side for this long (0 = off)       */
+    double hold_x;            /* side that is held                                                */
+    int hold_left;            /* remaining steps of the hold                                      */
+    double guide_keep;        /* blocked view: weight in (0,1) on the cost of the passage chosen before (0 = off) */
+    int guide_off;            /* 1: no guidance planner, the target is the goal                    */
+    double keep_x;            /* passage chosen before                                             */
+    int has_keep_x;
+    double lane_scale;        /* scale of the lane memory of the guidance (0 = 1.0)                */
+    double rho_scale;         /* scale of the AL penalty (0 = 1.0)                                 */
+    double al_lambda_sum;     /* multiplier of sum(p) <= eps in SUM mode                           */
+    double plan_sum_p;        /* returned plan, before SMC and filter, true-normal sigma           */
+    double plan_max_p;
+    int    plan_n_act;
+    int    plan_ok_sum;       /* plan passes the CCMPC_FILTER_TEST_SUM test                        */
+    int    plan_ok_share;     /* plan passes the CCMPC_FILTER_TEST_SHARE test                      */
     unsigned char track_dyn[CCMPC_MAX_TRACKS];
 } CcmpcNmpcState;
 
