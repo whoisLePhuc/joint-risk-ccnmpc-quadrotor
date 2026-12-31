@@ -77,12 +77,21 @@
 #define CCMPC_DIST_SMOOTH_M2      1.0e-6
 
 /* Dual-Mode Risk Allocation & Shared CC-NMPC Constraints (Sections 3.2 & 3.3) */
-#define CCMPC_TOTAL_EPS               0.10
+/* Boole budget: 0.10 by default, changed only through ccmpc_set_option("total_eps"). */
+extern double g_ccmpc_total_eps;
+#define CCMPC_TOTAL_EPS               g_ccmpc_total_eps
+#define CCMPC_EPS_REL                 (g_ccmpc_total_eps / 0.10)   /* scales the risk thresholds of the solver */
 #define CCMPC_DELTA_MIN               1.0e-4
 #define CCMPC_DELTA_MAX               0.05
 #define CCMPC_RISK_MODE_OPTIMIZED     0
 #define CCMPC_RISK_MODE_UNIFORM       1
 #define CCMPC_RISK_MODE_IRA           2
+/* Paper baseline: no allocation variable. AL on sum(p) <= eps and p_i <= d_max, needs enable_al = 1. */
+#define CCMPC_RISK_MODE_SUM           3
+/* Acceptance test of the safety filter (option filter_test) */
+#define CCMPC_FILTER_TEST_NATIVE      0   /* uniform share in UNIFORM mode, d_max and sum otherwise (v1.0.2) */
+#define CCMPC_FILTER_TEST_SUM         1   /* every mode: p_i <= d_max and sum <= eps    */
+#define CCMPC_FILTER_TEST_SHARE       2   /* every mode: p_i <= eps / n                 */
 #define CCMPC_UNIFORM_MAX_INNER_ITERS 30
 
 #define CCMPC_CC_WHITENED_WEIGHT      650.0

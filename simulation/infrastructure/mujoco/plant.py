@@ -8,9 +8,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from simulation.control.ccmpc_13state.core import G, M, obstacle_pos_at, quat_from_euler
+from simulation.control.ccmpc_13state.core import G, M, obstacle_pos_at as _motion_pos_at, quat_from_euler
 from simulation.core.vehicle import DEFAULT_QUADROTOR
 from simulation.infrastructure.resources import resource_root
+
+
+def obstacle_pos_at(obstacle, time_s: float):
+    """Obstacle centre at absolute time; ``position_fn`` overrides the motion model."""
+    fn = obstacle.get("position_fn")
+    return tuple(fn(time_s)) if fn is not None else _motion_pos_at(obstacle, time_s)
 
 
 def _menagerie_assets(fpv_vfov_deg: float = 58.0) -> dict[str, bytes]:

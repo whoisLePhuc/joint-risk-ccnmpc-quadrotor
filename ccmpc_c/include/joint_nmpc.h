@@ -57,6 +57,15 @@ typedef struct {
     int    diag_direct_feas_smc_tn;
     int    diag_direct_feas_nmpc_tn;
     double diag_sigma_rel_diff_max;
+    /* Paper experiments */
+    int    filter_test;       /* CCMPC_FILTER_TEST_*: which acceptance test the safety filter uses */
+    double rho_scale;         /* scale of the AL penalty (0 = 1.0)                                 */
+    double al_lambda_sum;     /* multiplier of sum(p) <= eps in SUM mode                           */
+    double plan_sum_p;        /* returned plan, before SMC and filter, true-normal sigma           */
+    double plan_max_p;
+    int    plan_n_act;
+    int    plan_ok_sum;       /* plan passes the CCMPC_FILTER_TEST_SUM test                        */
+    int    plan_ok_share;     /* plan passes the CCMPC_FILTER_TEST_SHARE test                      */
     unsigned char track_dyn[CCMPC_MAX_TRACKS];
 } CcmpcNmpcState;
 

@@ -142,6 +142,11 @@ if errorlevel 1 exit /b 1
     echo ccmpc_set_scenario
     echo ccmpc_get_scenario
     echo ccmpc_set_obs_motion_profile
+    echo ccmpc_set_option
+    echo ccmpc_get_option
+    echo ccmpc_set_custom_map
+    echo ccmpc_get_obs_present
+    echo ccmpc_get_corridor
     echo ccmpc_set_delta_max
     echo ccmpc_get_delta_max
     echo ccmpc_get_kkt_residual

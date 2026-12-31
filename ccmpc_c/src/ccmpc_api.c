@@ -48,8 +48,8 @@ CCMPC_API void ccmpc_set_risk_mode(CcmpcController *ctrl, int risk_mode) {
     if (!ctrl) return;
     if (risk_mode == CCMPC_RISK_MODE_UNIFORM) {
         ctrl->nmpc.risk_mode = CCMPC_RISK_MODE_UNIFORM;
-    } else if (risk_mode == CCMPC_RISK_MODE_IRA) {
-        ctrl->nmpc.risk_mode = CCMPC_RISK_MODE_IRA;
+    } else if (risk_mode == CCMPC_RISK_MODE_IRA || risk_mode == CCMPC_RISK_MODE_SUM) {
+        ctrl->nmpc.risk_mode = risk_mode;
     } else {
         ctrl->nmpc.risk_mode = CCMPC_RISK_MODE_OPTIMIZED;
     }
@@ -82,7 +82,8 @@ CCMPC_API void ccmpc_reset(CcmpcController *ctrl,
     double saved_dmax;
     int saved_apf, saved_hom, saved_fov, saved_prob, saved_dist;
     int saved_al, saved_fg, saved_psf_h;
-    double saved_cw;
+    double saved_cw, saved_rho_scale;
+    int saved_filter_test;
     int i, j;
     if (!ctrl) return;
     saved_mode = ctrl->nmpc.risk_mode;
@@ -99,6 +100,8 @@ CCMPC_API void ccmpc_reset(CcmpcController *ctrl,
     saved_fg = ctrl->nmpc.enable_feas_gate;
     saved_psf_h = ctrl->nmpc.psf_horizon_steps;
     saved_cw = ctrl->nmpc.core_weight_override;
+    saved_rho_scale = ctrl->nmpc.rho_scale;
+    saved_filter_test = ctrl->nmpc.filter_test;
     if (x0_13) {
         for (i = 0; i < CCMPC_NX; ++i) x0[i] = x0_13[i];
     } else {
@@ -129,6 +132,8 @@ CCMPC_API void ccmpc_reset(CcmpcController *ctrl,
     ctrl->nmpc.enable_feas_gate = saved_fg;
     ctrl->nmpc.psf_horizon_steps = saved_psf_h;
     ctrl->nmpc.core_weight_override = saved_cw;
+    ctrl->nmpc.rho_scale = saved_rho_scale;
+    ctrl->nmpc.filter_test = saved_filter_test;
     ctrl->smc_enabled = saved_smc;
     ctrl->oracle_pred_enabled = saved_oracle;
     ctrl->perc.pred_model = saved_pred_model;
@@ -377,6 +382,67 @@ CCMPC_API void ccmpc_set_oracle_pred(CcmpcController *ctrl, int enabled) {
 CCMPC_API void ccmpc_set_pred_model(CcmpcController *ctrl, int model_id) {
     if (!ctrl) return;
     ctrl->perc.pred_model = (model_id >= 0 && model_id <= 2) ? model_id : 0;
+}
+
+/* Options:
+ *   total_eps    risk budget per horizon, in (0, 0.5). Shared by all controllers of the process.
+ *   filter_test  0 native, 1 sum test, 2 uniform-share test (CCMPC_FILTER_TEST_*)
+ *   rho_scale    >0, scale of the augmented-Lagrangian penalty
+ *   sensor_seed  >0, seed of the simulated vehicle sensor noise (call after ccmpc_reset)
+ * Read-only:  plan_sum_p, plan_max_p, plan_n_act, plan_ok_sum, plan_ok_share (last returned plan), gate_action
+ */
+CCMPC_API int ccmpc_set_option(CcmpcController *ctrl, const char *name, double value) {
+    if (!ctrl || !name || !(value >= 0.0) || value > 1.0e10) return 0;
+    if (strcmp(name, "total_eps") == 0) {
+        if (value < 1.0e-6 || value >= 0.5) return 0;
+        g_ccmpc_total_eps = value;
+    } else if (strcmp(name, "filter_test") == 0) {
+        if (value != 0.0 && value != 1.0 && value != 2.0) return 0;
+        ctrl->nmpc.filter_test = (int)value;
+    } else if (strcmp(name, "rho_scale") == 0) {
+        if (value <= 0.0) return 0;
+        ctrl->nmpc.rho_scale = value;
+    } else if (strcmp(name, "sensor_seed") == 0) {
+        ctrl->perc.s_veh_rng = value;
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+CCMPC_API int ccmpc_get_option(const CcmpcController *ctrl, const char *name, double *value) {
+    const CcmpcNmpcState *n;
+    if (!ctrl || !name || !value) return 0;
+    n = &ctrl->nmpc;
+    if (strcmp(name, "total_eps") == 0) *value = CCMPC_TOTAL_EPS;
+    else if (strcmp(name, "filter_test") == 0) *value = n->filter_test;
+    else if (strcmp(name, "rho_scale") == 0) *value = (n->rho_scale > 0.0) ? n->rho_scale : 1.0;
+    else if (strcmp(name, "plan_sum_p") == 0) *value = n->plan_sum_p;
+    else if (strcmp(name, "plan_max_p") == 0) *value = n->plan_max_p;
+    else if (strcmp(name, "plan_n_act") == 0) *value = n->plan_n_act;
+    else if (strcmp(name, "plan_ok_sum") == 0) *value = n->plan_ok_sum;
+    else if (strcmp(name, "plan_ok_share") == 0) *value = n->plan_ok_share;
+    else if (strcmp(name, "gate_action") == 0) *value = n->diag_gate_action;
+    else return 0;
+    return 1;
+}
+
+CCMPC_API void ccmpc_set_custom_map(const double *map20x13) {
+    if (map20x13) env_set_custom_map((const double (*)[CCMPC_MAP_COLS])map20x13);
+}
+
+CCMPC_API void ccmpc_get_obs_present(int *present_20, int *is_dynamic_20) {
+    int dyn[CCMPC_N_OBS];
+    int i;
+    env_get_obs_is_dynamic(dyn);
+    for (i = 0; i < CCMPC_N_OBS; ++i) {
+        if (present_20) present_20[i] = env_obs_present(i);
+        if (is_dynamic_20) is_dynamic_20[i] = dyn[i];
+    }
+}
+
+CCMPC_API void ccmpc_get_corridor(double *bounds_6) {
+    if (bounds_6) env_get_corridor_bounds(bounds_6);
 }
 
 CCMPC_API void ccmpc_set_obs_motion_profile(int profile_id) {

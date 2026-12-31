@@ -8,6 +8,8 @@
 #define DP_LAYERS 10
 #define DP_LANES  15
 
+double g_ccmpc_total_eps = 0.10;
+
 typedef struct {
     int enable_apf;
     int enable_homotopy;
@@ -18,9 +20,11 @@ typedef struct {
     double core_weight;
     double al_rho;
     double al_lambda[CCMPC_HORIZON][CCMPC_K_SLOTS];
+    double sum_rho;      /* SUM mode: penalty and multiplier of the single constraint sum(p) <= eps */
+    double sum_lambda;
 } CcmpcAblCfg;
 
-static CcmpcAblCfg g_abl = {1, 1, 1, 1, 1, 0, CCMPC_CORE_WHITENED_WEIGHT, 4.0e5, {{0.0}}};
+static CcmpcAblCfg g_abl = {1, 1, 1, 1, 1, 0, CCMPC_CORE_WHITENED_WEIGHT, 4.0e5, {{0.0}}, 0.0, 0.0};
 
 static void sync_ablation_from_state(const CcmpcNmpcState *st) {
     if (!st) {
@@ -1174,6 +1178,13 @@ static double fast_erfc(double x) {
     return fast_erfc_n(x, 26, 16);
 }
 
+static double al_term(double lam, double rho, double g, double *q_pos_out) {
+    double q = lam + rho * g;
+    double q_pos = (q > 0.0) ? q : 0.0;
+    if (q_pos_out) *q_pos_out = q_pos;
+    return 0.5 * (q_pos * q_pos - lam * lam) / rho;
+}
+
 static double compute_traj_sum_risk(
     const double X[CCMPC_STEPS][CCMPC_NX],
     const CcmpcHorizonContext *hctx
@@ -1323,6 +1334,10 @@ static double cost_only(
         }
     }
 
+    if (risk_mode == CCMPC_RISK_MODE_SUM && g_abl.sum_rho > 0.0) {
+        J += al_term(g_abl.sum_lambda, g_abl.sum_rho, compute_traj_sum_risk(X, hctx) - CCMPC_TOTAL_EPS, NULL);
+    }
+
     for (k = 0; k < CCMPC_HORIZON; ++k) {
         for (j = 0; j < CCMPC_NU; ++j) {
             J += rc[j] * U[k][j] * U[k][j];
@@ -1364,8 +1379,12 @@ static double adj_grad(
     double inv_sqrt2 = 0.70710678118654752440;
     double inv_sqrt2pi = 0.39894228040143267794;
     double J = 0.0;
+    double q_sum = 0.0;
     int k, s, i, j, f;
 
+    if (risk_mode == CCMPC_RISK_MODE_SUM && g_abl.sum_rho > 0.0) {
+        J += al_term(g_abl.sum_lambda, g_abl.sum_rho, compute_traj_sum_risk(X, hctx) - CCMPC_TOTAL_EPS, &q_sum);
+    }
     env_get_corridor_bounds(b);
     x_lo = b[0] + 0.30; x_hi = b[1] - 0.30;
     z_lo = b[4] + 0.28; z_hi = b[5] - 0.28;
@@ -1476,6 +1495,9 @@ static double adj_grad(
                             double dp_ddw = -(inv_sqrt2pi / sig_w) * exp(-0.5 * z * z);
                             J += c1_hinge_penalty(g, 42000.0, 0.003, 4.5e5, &dp, &dpp);
                             coeff += (dp * dp_ddw) / dw;
+                        }
+                        if (q_sum > 0.0) {
+                            coeff += -q_sum * (inv_sqrt2pi / sig_w) * exp(-0.5 * z * z) / dw;
                         }
                         if (risk_mode == CCMPC_RISK_MODE_OPTIMIZED) {
                             gdelta[k - 1][s] += -dp + 4.0 * dk;
@@ -2362,7 +2384,7 @@ static void run_spg_opt(
         int imp = 0;
 
         if (it >= min_iters) {
-            double sr_tol = 0.015;
+            double sr_tol = 0.015 * CCMPC_EPS_REL;
             double fv_tol = 0.012;
             double sr = compute_traj_sum_risk(X, hctx);
             double fv = g_abl.enable_fov ? compute_fov_max_viol(X, hctx) : 0.0;
@@ -2442,7 +2464,7 @@ static void run_spg_opt(
             }
             break;
         }
-        if (it == max_it - 1 && max_it < hard_iters + 24 && compute_traj_sum_risk(X, hctx) > 0.095) {
+        if (it == max_it - 1 && max_it < hard_iters + 24 && compute_traj_sum_risk(X, hctx) > 0.095 * CCMPC_EPS_REL) {
             max_it += 8;
         }
     }
@@ -2463,6 +2485,10 @@ void joint_nmpc_init(CcmpcNmpcState *st) {
     st->enable_dist_penalty = 1;
     st->core_weight_override = -1.0;
 }
+
+static double filter_cell_cap(const CcmpcNmpcState *st, int n_act, double d_max, double eps_cap);
+static void record_plan_tests(CcmpcNmpcState *st, const CcmpcHorizonContext *hctx,
+                              const double X[CCMPC_STEPS][CCMPC_NX], int n_act, double d_min, double eps_cap);
 
 void joint_nmpc_step(
     CcmpcNmpcState *st,
@@ -2500,9 +2526,10 @@ void joint_nmpc_step(
     int act_s[CCMPC_HORIZON * CCMPC_K_SLOTS];
     int slot_is_dyn[CCMPC_K_SLOTS];
     int n_act;
+    double rho_sc = (st->rho_scale > 0.0) ? st->rho_scale : 1.0;
     int risk_mode = (st->risk_mode == CCMPC_RISK_MODE_UNIFORM)
         ? CCMPC_RISK_MODE_UNIFORM
-        : ((st->risk_mode == CCMPC_RISK_MODE_IRA) ? CCMPC_RISK_MODE_IRA : CCMPC_RISK_MODE_OPTIMIZED);
+        : ((st->risk_mode == CCMPC_RISK_MODE_IRA || st->risk_mode == CCMPC_RISK_MODE_SUM) ? st->risk_mode : CCMPC_RISK_MODE_OPTIMIZED);
     int k, s, j;
 
     sync_ablation_from_state(st);
@@ -2557,10 +2584,20 @@ void joint_nmpc_step(
     }
     n_act = build_active_cell_list(hctx, act_k, act_s);
     get_delta_bounds(n_act, &d_min, &d_max, &eps_cap);
-    if (risk_mode == CCMPC_RISK_MODE_OPTIMIZED && st->delta_max_override > 0.0) {
+    if ((risk_mode == CCMPC_RISK_MODE_OPTIMIZED || risk_mode == CCMPC_RISK_MODE_SUM) && st->delta_max_override > 0.0) {
         d_max = ccmpc_clamp(st->delta_max_override, d_min, eps_cap < 0.49 ? eps_cap : 0.49);
     }
     init_risk_matrix(st, hctx, act_k, act_s, n_act, delta_alloc);
+    g_abl.sum_rho = 0.0;
+    g_abl.sum_lambda = 0.0;
+    if (risk_mode == CCMPC_RISK_MODE_SUM) {
+        /* delta is not a variable here: it only holds the cap p_i <= d_max of every pair */
+        for (k = 0; k < n_act; ++k) delta_alloc[act_k[k]][act_s[k]] = d_max;
+        if (n_act > 0) {
+            g_abl.sum_rho = g_abl.al_rho / (double)n_act;
+            g_abl.sum_lambda = 0.5 * st->al_lambda_sum;
+        }
+    }
     compute_z_req_matrix(hctx, delta_alloc, z_req_uni);
 
     {
@@ -2590,7 +2627,7 @@ void joint_nmpc_step(
             cand_cost = cost_only(X_cand, U_init, delta_alloc, pg, hctx, z_req_uni, q_tgt_seq, cand_fov_n, slot_is_dyn, risk_mode);
         }
         cand_fov_viol = g_abl.enable_fov ? compute_fov_max_viol(X_cand, hctx) : 0.0;
-        if (((best_sr > 0.08 || best_fov_viol > 0.020) && cand_cost < best_cost && cand_fov_viol <= best_fov_viol) ||
+        if (((best_sr > 0.08 * CCMPC_EPS_REL || best_fov_viol > 0.020) && cand_cost < best_cost && cand_fov_viol <= best_fov_viol) ||
             (cand_cost < best_cost && (cand_fov_viol <= 0.008 || cand_fov_viol < best_fov_viol))) {
             best_cost = cand_cost;
             best_fov_viol = cand_fov_viol;
@@ -2618,7 +2655,7 @@ void joint_nmpc_step(
                 if (vv > best_obs_viol) best_obs_viol = vv;
             }
         }
-        do_hom = g_abl.enable_homotopy && (best_obs_viol > 0.05 || best_sr_h > 0.08 || (g_abl.enable_fov && best_fov_viol > 0.03));
+        do_hom = g_abl.enable_homotopy && (best_obs_viol > 0.05 || best_sr_h > 0.08 * CCMPC_EPS_REL || (g_abl.enable_fov && best_fov_viol > 0.03));
         if (do_hom) {
             double fwd[2], fn, ux, uy;
             double offs[3][3];
@@ -2760,12 +2797,13 @@ void joint_nmpc_step(
                     }
                 }
             }
-            g_abl.al_rho = 4.0e5;
+            g_abl.al_rho = 4.0e5 * rho_sc;
 
             for (al_it = 0; al_it < 3; ++al_it) {
                 int loc_min = (al_it == 0) ? 16 : 6;
                 int loc_max = (al_it == 0) ? 34 : 20;
                 double max_cv_al = 0.0, sum_p_al = 0.0;
+                if (risk_mode == CCMPC_RISK_MODE_SUM && n_act > 0) g_abl.sum_rho = g_abl.al_rho / (double)n_act;
                 run_spg_opt(
                     x_hat, U, X, delta_alloc, pg, hctx, z_req_uni, q_tgt_seq, slot_is_dyn,
                     act_k, act_s, n_act, risk_mode, loc_min, loc_max, d_min, d_max, eps_cap,
@@ -2783,18 +2821,24 @@ void joint_nmpc_step(
                     lam_new = g_abl.al_lambda[ak][as] + g_abl.al_rho * cv_a;
                     g_abl.al_lambda[ak][as] = ccmpc_clamp(lam_new, 0.0, 2.0e6);
                 }
+                if (risk_mode == CCMPC_RISK_MODE_SUM && n_act > 0) {
+                    double g_sum = sum_p_al - CCMPC_TOTAL_EPS;
+                    g_abl.sum_lambda = ccmpc_clamp(g_abl.sum_lambda + g_abl.sum_rho * g_sum, 0.0, 2.0e6);
+                    if (g_sum / (double)n_act > max_cv_al) max_cv_al = g_sum / (double)n_act;
+                }
                 if (max_cv_al <= 1.0e-4 && sum_p_al <= CCMPC_TOTAL_EPS + 1.0e-4) {
                     break;
                 }
                 if (max_cv_al > 0.75 * prev_max_cv) {
                     g_abl.al_rho *= 3.0;
-                    if (g_abl.al_rho > 4.0e6) g_abl.al_rho = 4.0e6;
+                    if (g_abl.al_rho > 4.0e6 * rho_sc) g_abl.al_rho = 4.0e6 * rho_sc;
                 }
                 prev_max_cv = max_cv_al;
             }
             memcpy(st->al_lambda, g_abl.al_lambda, sizeof(st->al_lambda));
             st->al_rho = g_abl.al_rho;
             st->has_al_lambda = 1;
+            st->al_lambda_sum = g_abl.sum_lambda;
         } else {
             run_spg_opt(
                 x_hat, U, X, delta_alloc, pg, hctx, z_req_uni, q_tgt_seq, slot_is_dyn,
@@ -2861,6 +2905,10 @@ void joint_nmpc_step(
             r_safe_crit_out[s] = 1.0 + z_k * sw;
         }
     }
+
+    if (risk_mode == CCMPC_RISK_MODE_SUM) b_used = sum_req;   /* no allocation: the budget in use is the risk itself */
+
+    record_plan_tests(st, hctx, X, n_act, d_min, eps_cap);
 
     *budget_used = b_used;
     *sum_actual_risk_out = sum_req;
@@ -3723,6 +3771,36 @@ static int psf_certify_u0(
     return any_feas;
 }
 
+/* Largest risk one pair may carry in the acceptance test. The test itself is p_i <= cap for all i and
+ * sum_i max(d_min, p_i) <= eps; with cap = eps/n the sum is implied. */
+static double filter_cell_cap(const CcmpcNmpcState *st, int n_act, double d_max, double eps_cap) {
+    int share = (st->filter_test == CCMPC_FILTER_TEST_SHARE) ||
+                (st->filter_test == CCMPC_FILTER_TEST_NATIVE && st->risk_mode == CCMPC_RISK_MODE_UNIFORM);
+    if (share && n_act > 0) return eps_cap / (double)n_act;
+    if (st->delta_max_override > 0.0 &&
+        (st->risk_mode == CCMPC_RISK_MODE_OPTIMIZED || st->risk_mode == CCMPC_RISK_MODE_SUM ||
+         st->filter_test == CCMPC_FILTER_TEST_SUM)) {
+        return ccmpc_clamp(st->delta_max_override, 0.0, eps_cap < 0.49 ? eps_cap : 0.49);
+    }
+    return d_max;
+}
+
+/* Apply both acceptance tests to the returned plan, whatever test the filter uses. */
+static void record_plan_tests(CcmpcNmpcState *st, const CcmpcHorizonContext *hctx,
+                              const double X[CCMPC_STEPS][CCMPC_NX], int n_act, double d_min, double eps_cap) {
+    double exc = 0.0;
+    double cap = (st->delta_max_override > 0.0) ? st->delta_max_override : CCMPC_DELTA_MAX;
+    if (cap > eps_cap) cap = eps_cap;
+    st->plan_n_act = n_act;
+    eval_traj_direct_feas(X, hctx, 1, CCMPC_HORIZON, d_min, cap, eps_cap, 1,
+                          NULL, NULL, &st->plan_sum_p, NULL, NULL, NULL, NULL, &st->plan_ok_sum);
+    eval_traj_direct_feas(X, hctx, 1, CCMPC_HORIZON, d_min, (n_act > 0) ? eps_cap / (double)n_act : cap, eps_cap, 1,
+                          NULL, NULL, NULL, NULL, NULL, NULL, NULL, &st->plan_ok_share);
+    eval_traj_direct_feas(X, hctx, 1, CCMPC_HORIZON, 0.0, 0.0, eps_cap, 1,
+                          NULL, NULL, NULL, &exc, NULL, NULL, NULL, NULL);
+    st->plan_max_p = exc;
+}
+
 static void psf_enforce_safety(
     CcmpcNmpcState *st,
     const CcmpcHorizonContext *hctx,
@@ -3746,11 +3824,7 @@ static void psf_enforce_safety(
 
     n_act = build_active_cell_list(hctx, act_k, act_s);
     get_delta_bounds(n_act, &d_min, &d_max, &eps_cap);
-    if (st->risk_mode == CCMPC_RISK_MODE_OPTIMIZED && st->delta_max_override > 0.0) {
-        d_max = ccmpc_clamp(st->delta_max_override, d_min, eps_cap < 0.49 ? eps_cap : 0.49);
-    }
-    d_max_eff = (st->risk_mode == CCMPC_RISK_MODE_UNIFORM && n_act > 0)
-                ? (eps_cap / (double)n_act) : d_max;
+    d_max_eff = filter_cell_cap(st, n_act, d_max, eps_cap);
 
     /* Nominal reference trajectory from NMPC solution */
     roll_trajectory(x_hat, st->U_prev, CCMPC_MPC_DT, X_ref);
