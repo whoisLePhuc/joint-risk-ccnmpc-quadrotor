@@ -1,0 +1,174 @@
+\section{Experimental Setup}\label{sec:setup}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig_example}
+\caption{One disturbance realisation (seed 429, 20 obstacles, $\varepsilon=0.10$) flown by three modes. (a) MuJoCo rendering; the vehicle is at the upper end of its path. (b)--(d) Top views:
+grey obstacles are fixed, violet ones move (drawn at $t=0$, light band: lateral sweep; those without a band move vertically and can be passed above or below).
+Star: goal; cross: collision; square: position at the timeout. The seed is the first with these
+three outcomes and is not evidence for a ranking.}\label{fig:example}\end{figure*}
+\textbf{Simulation.} The C controller runs at \SI{20}{Hz} in closed loop with a MuJoCo~\cite{todorov2012} model of the
+Crazyflie~2. The vehicle flies about \SI{23}{m} through a corridor \SI{3.24}{m} wide. There are two scenes. The \emph{fixed map} has up to 20 box obstacles, 12 of them oscillating; lower densities
+keep an evenly spaced subset. The \emph{random maps} have 14 obstacles, one in each of 14 slices of the same corridor, and every seed has its own map: a slice holds a fixed pillar, a pillar that oscillates sideways, or a box
+that oscillates vertically (probabilities 0.4, 0.3, 0.3), with random position, size or amplitude, frequency, and phase. The number 14 was chosen in a pilot with UNI only. The controller knows the obstacle shapes and which obstacles move, and starts from noisy obstacle positions. Initial position (\SI{0.08}{m}) and yaw (\ang{5}), white
+acceleration disturbance (\SI{0.35}{m/s^2}, held for \SI{50}{ms}), and obstacle measurement noise (\SI{0.05}{m}) are random with the given
+standard deviations, as is the noise of the vehicle's own state measurement (\SI{3}{cm}, \SI{6}{cm/s}, \SI{0.015}{rad}, \SI{0.02}{rad/s}). For one seed every configuration sees the same realisation, so outcomes are paired.
+
+\textbf{Outcomes.} A flight is a \emph{collision} if there is any contact or the clearance of a \SI{6}{cm} sphere to an obstacle, wall, floor, or ceiling becomes negative (the risk model covers obstacles only),
+\emph{safe} if the vehicle stays within \SI{0.35}{m} of the goal for \SI{1}{s}, and a \emph{timeout} after \SI{45}{s} (\SI{60}{s} on random maps). Timed-out
+flights are not stationary: on the fixed map with 8--20 obstacles their median path length is 43--\SI{48}{m}, about twice the length of the corridor, so the vehicle loops in front of
+obstacle groups until the time runs out. Fig.~\ref{fig:example} shows one flight of each kind.
+
+\textbf{Protocol.} Seeds used for exploration were discarded. Before each experiment we wrote down its seeds, configurations, and
+decision rule or hypotheses (the file is in the repository; it was not registered publicly). The main estimand is $D$, the
+difference in safe rate between two modes at equal collision rate (in percentage points, as all differences below), averaged over the collision rates both modes reach when
+$\varepsilon$ varies. Its interval is a bootstrap over seeds. If the two curves overlap by less than 2 points of collision rate in more than half of the resamples, $D$ is called not identifiable
+and paired tests at each budget replace it; this fallback was fixed before the runs on random maps. Other comparisons use exact McNemar tests with Holm correction within each outcome and family; a family is the five budgets of one pair of modes in the budget sweeps and all 16 comparisons in the density sweep. Averages over budgets use a sign-flip permutation test and a bootstrap over seeds. Each
+configuration has 300 flights, except for the replication in Section~\ref{sec:solver} with 600. The study had four rounds, each planned after the results of the previous ones were known: the first on the fixed map; the second with random maps, penalty weights, a replication, and a converged solver; the
+third and fourth to separate the possible causes of the gains seen before. The first three used new seeds, the fourth the seeds of the third. Brackets are 95\,\% intervals.
+
+\section{Closed-Loop Results}\label{sec:results}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_eps}
+\caption{Fixed map with 20 obstacles: budget sweep (300 flights per point, 95\,\% Wilson intervals).}\label{fig:eps}\end{figure}
+
+\subsection{Fixed map: no gain from optimal, an apparent gain from iterative allocation}\label{sec:fixed}
+Fig.~\ref{fig:eps} shows the first experiment (7500 flights). For OPT against UNI, $D=+1.3$ points $[-2.5,6.0]$ (identifiable in 72\,\% of the resamples; both modes reach collision rates of 9.3 to 11.7\,\%). The rule we had fixed required an interval above zero to keep the
+claim that optimal allocation is less conservative, so we dropped the claim for this scene. No difference between OPT and UNI in safe rate at a single $\varepsilon$ was significant,
+but OPT collided more often at $\varepsilon=0.10$ (19.0 against 10.0\,\%, Holm $p=0.014$) and $0.20$ (19.7 against 11.7\,\%, $p=0.047$). The excess at $0.10$ appeared
+again on 600 new seeds ($+7.8$ $[4.2,11.7]$, $p<0.001$), with a safe rate that was not significantly higher ($+3.5$ $[-0.8,8.0]$). Over all 1500 seeds flown at this budget OPT had both more safe flights ($+4.0$ $[1.2,6.8]$) and more collisions ($+6.7$ $[4.2,9.1]$, post hoc). Against IRA, $D=-3.4$ $[-7.7,1.2]$.
+
+The planned analysis did not compare IRA with UNI. Added later, with all results known, this comparison favours IRA: $D=+8.2$ $[3.0,12.1]$, identifiable in 90\,\%.
+Averaged over the five budgets, IRA had 6.1 points $[3.3,9.0]$ more safe flights than UNI and 2.5 $[0.4,4.6]$ more collisions ($p=0.025$); OPT had 2.5 $[-0.2,5.0]$ more safe flights and 4.7 $[2.5,7.0]$ more collisions.
+IRA as implemented also stops earlier than UNI (Section~\ref{sec:system}), so this comparison mixes two effects, which Section~\ref{sec:confound} separates.
+
+DIRECT, which puts the original hinge on the sum, collided in 33--51\,\% of the flights ($p<10^{-7}$ against OPT at every $\varepsilon$). DIRECT-N collided less than DIRECT but, averaged over the budgets, still 9.0 points $[6.5,11.7]$ more than UNI, without a gain in safe rate ($-1.5$ $[-4.5,1.5]$); on the 600 new seeds the excess at $\varepsilon=0.10$ was 9.0 points again.
+OPT had the higher safe rate at equal collision rate ($D=+6.6$ $[0.7,10.1]$).
+
+Fewer obstacles did not help optimal allocation (8, 12, 16, and 20 obstacles, $\varepsilon=0.02$ and $0.10$, 7200 flights). OPT was not significantly better than UNI or IRA at any density in
+either outcome. The significant differences are all against OPT, with only 8 obstacles and $\varepsilon=0.10$: its safe rate was 12.3 points below UNI
+(Holm $p<10^{-4}$) and 11.0 below IRA (Holm $p=0.001$), and all 10 collisions belonged to OPT (Holm $p=0.031$ for both).
+IRA had more safe flights than UNI at 12, 16, and 20 obstacles (post hoc: $+9.8$ $[4.3,15.3]$, $+6.0$ $[0.3,11.7]$, $+7.0$ $[2.3,11.8]$), without a significant change in collisions.
+
+\subsection{Random maps: a benefit at the original weight}\label{sec:random}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_weights}
+\caption{Random maps, one per seed: three weights of the risk hinge (300 flights per point, 95\,\% Wilson intervals). IRA was run at weight 1 only. The vertical axes of the upper row start at 50\,\%.}\label{fig:weights}\end{figure}
+\begin{table}[t]\centering\caption{OPT minus UNI, random maps, original weight}\label{tab:random}
+\begin{tabular}{lrrrr}\toprule
+ & \multicolumn{2}{c}{safe} & \multicolumn{2}{c}{collision}\\
+$\varepsilon$ & difference & Holm $p$ & difference & Holm $p$\\\midrule
+0.01 & $+6.3$ $[1.7,10.7]$ & 0.024 & $-1.0$ $[-3.0,1.0]$ & 1\\
+0.02 & $+6.7$ $[2.7,11.0]$ & 0.015 & $+3.0$ $[1.3,5.0]$ & 0.020\\
+0.05 & $+8.3$ $[3.7,13.0]$ & 0.005 & $+0.3$ $[-1.7,2.3]$ & 1\\
+0.10 & $+5.0$ $[0.7,9.0]$ & 0.071 & $+0.7$ $[-1.3,3.0]$ & 1\\
+0.20 & $+4.3$ $[-0.7,9.3]$ & 0.130 & $+1.0$ $[-1.3,3.3]$ & 1\\\bottomrule
+\end{tabular}\end{table}
+All results so far are for one map. We therefore repeated the sweep on 300 random maps (10\,500 flights, Fig.~\ref{fig:weights}) and predicted that $D$ would again be
+indistinguishable from zero. The prediction failed. At the original weight $D=+6.9$ $[2.4,9.8]$, but it was identifiable in only 45\,\% of the resamples because both modes rarely collide, so
+Table~\ref{tab:random} with the paired tests is the result to use. OPT had significantly more safe flights at the three smaller budgets. Its collision rate was significantly higher at
+$\varepsilon=0.02$ only (3.0 against 0\,\%), which the third round did not reproduce (0.7 against 3.7\,\%). The gain comes from fewer timeouts. With a cut at \SI{45}{s}, as on the fixed map, the five differences are $+3.0$, $+6.7$, $+11.3$, $+4.0$, and $+4.3$.
+
+IRA gave a similar gain: 2 to 7 points more safe flights than UNI, significant at $\varepsilon=0.01$, $0.02$, and $0.10$, also with more collisions at $0.02$ (2.7 against 0\,\%, $p=0.039$). OPT and
+IRA did not differ significantly in either outcome at any budget.
+
+\subsection{Penalty weight}
+If softness were what limits allocation, a harder hinge should enlarge its advantage. We scaled $w_1$ and $w_2$ by $0.1$ and $10$ and predicted that $D$ would grow. The planned estimate does not support this ($+0.8$ $[-4.3,5.9]$ from the
+smallest to the largest weight), but $D$ is not identifiable at weight 0.1. In averages over the five budgets (post hoc), the advantage of OPT over UNI in safe rate changed by $-0.5$ points $[-4.1,3.2]$, while its excess of
+collisions grew by 5.1 $[2.9,7.5]$. At weight 10, $D=+4.6$ $[0.5,8.2]$, but no single budget showed a
+significant gain in safe rate, and at $\varepsilon=0.20$ OPT collided in 21.0\,\% of the flights against 10.3\,\% ($p<0.001$).
+
+The weight itself had a larger effect. Averaged in the same way, the tenfold weight raised the collision rate by 9.5 points $[7.5,11.7]$ for OPT and 5.6 $[3.9,7.4]$ for UNI and lowered both safe rates;
+the tenth lowered the collision rate by 2.2 $[1.4,3.1]$ and 1.0 $[0.3,1.8]$ and raised both safe rates. A stiffer penalty on collision risk thus produced more collisions, for a reason we did not isolate.
+
+\subsection{Where does the gain come from?}\label{sec:confound}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_sources}
+\caption{Original weight, third and fourth round: difference to UNI, averaged over the budgets, with 95\,\% intervals (300 seeds). Blue circles: budget pooled or reallocated; grey squares: uniform budget with other iteration limits.}\label{fig:sources}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_tuning}
+\caption{Random maps of the third and fourth round: outcome against the weight of the risk hinge, averaged over the budgets (300 maps, 95\,\% bootstrap intervals). The vertical axis on the left starts at 65\,\%.}\label{fig:tuning}\end{figure}
+The gain has several possible sources: allocation, a softer penalty, the different iterations of IRA, or a weight that is badly tuned for UNI. The last two rounds (19\,500 flights, 300 new random maps) separate them. Outcomes are averaged over
+$\varepsilon\in\{0.02,0.05,0.10\}$ (random maps) or $\{0.02,0.10\}$ (fixed map).
+
+\textbf{Original weight} (Fig.~\ref{fig:sources}). The gain of OPT over UNI was found again, $+5.7$ points $[2.9,8.6]$ (Holm $p=0.001$), without more collisions ($-1.4$ $[-2.6,-0.3]$, $p=0.079$). It needs no allocation variable: DIRECT-N gained
+$+6.6$ $[3.4,9.8]$ ($p<0.001$), although it collided 2.1 points $[1.0,3.3]$ more often than OPT (unplanned comparison). It does not require stopping early: UNI-S gained $+0.8$ $[-2.3,3.9]$, and IRA-F, with the iterations of UNI in each pass, still gained $+4.4$ $[1.7,7.3]$ ($p=0.010$).
+As IRA-F may run 256 iterations in total, we added UNI-L; IRA-F stayed ahead by 4.1 points $[1.4,6.9]$ ($p=0.004$).
+
+\textbf{Freedom on $\mathcal B$ is not enough.} OPT and DIRECT-N charge nothing on $\mathcal B$. Neither does DIRECT, but it charges an excess of the sum far more steeply. Its gain over UNI was not significant ($+2.1$ $[-1.2,5.4]$), it collided 4.6 points $[2.6,6.7]$ more often than UNI
+(Holm $p<0.001$), and it had 3.6 points $[0.4,6.6]$ fewer safe flights than OPT (unplanned). The softness above the budget matters as well.
+
+\textbf{Tuned weight} (Fig.~\ref{fig:tuning}). With a tenth of the weight, UNI reached the safe rate of OPT at the original weight ($+0.7$ for OPT, 90\,\% interval $[-1.8,3.1]$, inside the $\pm5$ points we had set for equivalence) with 1.1 $[0.2,2.1]$ fewer
+collisions. As a tenth was the edge of our grid, the last round added smaller weights. The safe rates of OPT, UNI, and DIRECT-N peak at 0.03 or 0.1. At equal weights OPT stayed ahead of UNI, by 4.7 $[2.1,7.3]$, 3.1 $[0.7,5.7]$, and 2.1 $[-0.7,5.0]$ points at 0.1, 0.03, and 0.01 (descriptive).
+
+The planned comparison gives every mode its own best weight, chosen on one half of the maps (even or odd seeds) and evaluated on the other. We predicted that OPT would still win, which the test did not confirm: OPT minus UNI was $+1.6$ $[-0.9,4.1]$ and OPT minus DIRECT-N $-0.8$ $[-3.2,1.7]$ (Holm $p=0.72$ for both; the intervals hold the chosen
+weights fixed). The first result is fragile, because OPT is equally good at 0.1 and 0.03. Post hoc, other splits give from $-1.4$ (leave-one-out) to $+3.4$ (mean over random halves), and OPT at 0.1 is $3.1$ $[0.6,5.8]$ above UNI at 0.03, the best weight of UNI on these maps. An advantage over a tuned UNI is thus neither confirmed nor excluded. Over DIRECT-N
+no split shows one. The tuned modes collided in less than 1\,\% of the flights.
+
+\textbf{Fixed map} (Fig.~\ref{fig:sources}, original weight). IRA again gained $+7.8$ $[3.3,12.3]$ over UNI with 20 obstacles. With the iterations of UNI in each pass no gain was visible: $+0.8$ $[-3.7,5.3]$ with 20 and $-0.8$ $[-6.3,4.7]$ with 12 obstacles. UNI-S, which only stops
+earlier, gained $+4.8$ $[0.7,9.2]$ and $+7.2$ $[1.3,13.0]$ (descriptive). The advantage of IRA on this map is thus reproduced in part by fewer iterations, and not by allocation at matched iterations.
+
+\subsection{Is the benefit set visited?}
+Is $\mathcal B$ rarely reached on the fixed map? A descriptive count over 60 flights per mode and budget rules this out: with 20 obstacles, 41--47\,\% of the sampled plans are in $\mathcal B$ (with $\max_ip_i\le\bar\delta$), with 8 obstacles 22--26\,\%, and on random maps 44--48\,\%. Visiting $\mathcal B$ is thus not sufficient for safer flights.
+
+We also expected the core margin to hide the effect of $\varepsilon$. Removing it on the fixed map did not significantly enlarge the change in collision rate between $\varepsilon=0.02$ and $0.10$ ($+3.7$ points $[-3.3,11.3]$ for OPT, $-0.7$ $[-7.3,6.0]$ for UNI).
+
+\section{The Role of the Solver}\label{sec:solver}
+\subsection{Acceptance test: a finding that did not replicate}
+OPT accepts a step by \eqref{eq:armijo}, with $\delta^\star$ of the \emph{old} controls. A step that raises some $p_i$ above its old $\delta_i^\star$ is charged even if budget is left. We
+predicted that testing $V(U^+)$ instead (OPT-V), which solves the same problem, would remove this resistance and raise the collision rate. The first round agreed
+($+7.0$ points $[1.3,12.7]$, Holm $p=0.044$). We repeated this marginal test on 600 new seeds as a single confirmatory comparison. The effect was gone: $-1.7$ points $[-5.8,2.5]$, $p=0.48$. The excess of DIRECT-N over OPT ($+9.7$, $p=0.005$ in the first round) shrank to $+1.2$ $[-3.3,5.3]$ as well. In both cases the first round had an unusually low collision rate for OPT (11.0\,\%). The excess of OPT over UNI, in
+contrast, was found again. The acceptance test thus has no demonstrated effect. Raising the iteration limits to those of UNI-L changed no pairwise ranking of OPT, UNI, and IRA significantly.
+
+\subsection{Distance from a locally optimal solution}
+\begin{table}[t]\centering\caption{Cost above IPOPT on 413 recorded problems, fixed map, $\varepsilon=0.10$}\label{tab:ipopt}
+\begin{tabular}{lrrrr}\toprule
+ & \multicolumn{2}{c}{median gap (\%)} & \multicolumn{2}{c}{time (ms)}\\
+solver & all & budget active & median & 95\,\%\\\midrule
+OPT & 34.6 & 93.3 & 2.0 & 7.0\\
+OPT-V & 29.1 & 87.8 & 3.1 & 16.4\\
+UNI & 34.4 & 103.6 & 1.8 & 5.4\\
+IRA & 37.3 & 97.4 & 0.6 & 5.8\\
+DIRECT & 36.1 & 126.9 & 1.9 & 6.8\\
+DIRECT-N & 35.1 & 107.5 & 2.2 & 7.1\\\midrule
+OPT, 1000 it. & 7.6 & 48.0 & 58.8 & 103.6\\
+OPT-V, 1000 it. & 5.5 & 44.5 & 85.3 & 250.4\\
+IRA, $\le$1000 it. & 17.2 & 45.9 & 20.6 & 84.1\\
+DIRECT-N, 1000 it. & 5.7 & 75.3 & 70.3 & 104.6\\\midrule
+IPOPT & 0 & 0 & 271.3 & 511.5\\\bottomrule
+\end{tabular}\end{table}
+We recorded 413 problems from 20 flights and solved \eqref{eq:joint} jointly in $(U,\delta)$ with IPOPT~\cite{waechter2006} through
+CasADi~\cite{andersson2019}, using multiple shooting, exact slack forms of the hinges, and the same initial controls. All controls are rolled out
+exactly and scored by \eqref{eq:joint}, in agreement with the C code to a relative error of $2\cdot10^{-9}$. For the
+other modes, which solve different problems, the score uses the $\delta^\star$ that belongs to their controls. IPOPT finds a local solution, so the gap is not a distance to the global optimum. Times were taken with 20 problems in
+parallel on an Intel Core i7-14700 processor.
+
+IPOPT reached a lower cost in all 413 problems (Table~\ref{tab:ipopt}). Within real-time limits every mode is about 35\,\% above it in the median (except for OPT and OPT-V this includes the cost of solving a different problem),
+and about 88--127\,\% above it in the 86 problems where the budget is active, which are those where the schemes differ most. Even 1000 iterations leave a gap of 44--75\,\% there, so
+more iterations of this first-order method are not a substitute for a converged solution.
+
+\subsection{Locally optimal solutions in the loop}
+We predicted that solving every problem well enlarges the benefit of allocation. We flew OPT and UNI at $\varepsilon=0.02$ and $0.10$ on 300 further random maps (2400 flights), with the real-time solver and with IPOPT (at most 200 iterations,
+about \SI{0.16}{s} per solve, simulation paused) from the same start. In eight replayed flights IPOPT converged in all 8349 problems. The prediction failed. With IPOPT the safe rate of OPT was 2.3 and 6.3 points above that of UNI (Holm $p=0.80$ and $0.073$), with the
+real-time solver 2.3 and 5.3 points; the change is $0.0$ $[-7.0,7.0]$ and $+1.0$ $[-6.3,7.7]$.
+Averaged over both budgets (post hoc) the gain was $+4.3$ $[0.3,8.5]$ and, in real time, $+3.8$ $[0.0,7.8]$. A moderate change is thus not excluded. With IPOPT, OPT also collided 1.3 points $[0.2,2.7]$ less than UNI (post hoc).
+
+IPOPT had another effect that we did not expect: it lowered the safe rate of both modes by 13 to 15 points (Holm $p\le10^{-4}$ at each budget), all of it into timeouts, for a cause we do not know.
+
+\subsection{Filter and tracking components}\label{sec:ablation}
+A separate ablation (OPT, 12 obstacles, $\varepsilon=0.10$, 3600 further flights) checks the parts that feed the risk model and track the plan. The true standard deviation of the obstacle measurements is \SI{50}{mm}. If
+the obstacle filter assumes \SI{3}{mm}, collisions rise by 15 to 24 points (Holm $p<10^{-4}$ in all four cases); the adaptive filter avoids this without being told the noise level. A wrong covariance thus caused more collisions than any choice among OPT, UNI, and IRA.
+The SMC raised the safe rate by 26 to 34 points under the nominal disturbance (Holm $p<10^{-4}$) by reducing timeouts, had no significant effect under a stronger one, and did not change the median tracking error.
+
+\section{Discussion}
+\textbf{When does allocation help?} On random maps at the original weight it helped: over all three sets (900 maps, $\varepsilon=0.02$ and $0.10$, post hoc) OPT had 5.2 points $[3.2,7.3]$ more safe flights than UNI, by fewer timeouts and without more collisions. What helped was a soft charge on the pooled budget, not the allocation
+variable: DIRECT-N, which spreads the excess of the sum over all pairs, had as many safe flights at the original and at the tuned weight. A lower weight brought UNI to the original level of OPT, but OPT improved with it, and whether pooling still beats a tuned UNI is open. This fits the theory in part. UNI charges plans on $\mathcal B$ that the joint constraint allows, and it charges more than
+OPT above the budget; pooling and a lower weight both reduce these charges. We did not measure them.
+
+On the fixed map no gain at equal collision rate was found, and OPT collided more often at the larger budgets. Both scenes use the same corridor and the plans visit $\mathcal B$ about equally often, so neither
+explains the difference, and we do not know which property of a map decides. We did not tune the weight there.
+
+\textbf{Recommendations.} (i) Evaluate on many maps. The rise in collisions on one map did not carry over. (ii) Report both outcomes: on the fixed map OPT and UNI differed by almost a factor of two in collisions at the same budget. (iii) Tune the penalty weight of every scheme. (iv) Match the iteration limits. The gain of IRA on the fixed map was no longer visible when we did.
+(v) Replicate: three of our significant differences vanished on new seeds. (vi) A penalty on the sum, spread over all pairs, is worth trying before an allocation variable is added. At the original weight, however, it collided more on the fixed map.
+
+\textbf{Limitations.} All results are simulations of one vehicle in one corridor. The random maps have one generator and one density. The solver comparison and the fixed map used the original weight only, and tuned weights were not tested on fresh maps. The disturbances are white. The risk is a per-horizon quantity under a Gaussian,
+linearised model with covariances frozen during a solve, and the constraint is soft, so $\varepsilon$ is not a guaranteed collision
+probability. Hard constraints and hardware were not tested. Timeouts are frequent on the fixed map (36--78\,\% with 12 to 20 obstacles) and not rare on the random ones (12--30\,\% in real time), which points to local minima that planners with several homotopy classes~\cite{degroot2025tmpc} address.
+
+\section{Conclusion}
+Inside a penalty-based NMPC, optimal risk allocation acts as a penalty on the excess of the risk sum that is charged to the pairs that carry the risk. It is free on a set of risk profiles where uniform allocation is not. In simulation it gave about 5 points more safe arrivals than uniform allocation on random maps at the
+original penalty weight, and no gain at equal collision rate on a fixed map. A penalty on the risk sum without an allocation variable had the same gain, with more collisions than OPT at the original weight and without a visible difference at tuned weights. Against a tuned uniform allocation the planned comparison was inconclusive. We therefore suggest to tune the
+penalty first and to try the sum penalty before an allocation variable.

@@ -1,0 +1,37 @@
+\section{Controller Under Study}\label{sec:system}
+\begin{figure}[t]\centering\input{fig_block}
+\caption{Control loop (simplified). Risk allocation enters at the two shaded blocks: in the constraint of the optimiser (1) and in the acceptance test of the safety filter (2). The released modes change both at once.}\label{fig:block}\end{figure}
+We study release v1.0.2 of an open C controller for a Crazyflie-class quadrotor~\cite{do2026} (Fig.~\ref{fig:block}) in the configuration of its published benchmark.
+
+\subsection{Risk model}
+The state $x\in\mathbb R^{13}$ holds position, velocity, unit quaternion, and body rates; the input $u\in\mathbb R^4$ holds the thrust deviation and three torques. The horizon has $N=20$
+stages of \SI{50}{ms} and covers the $K=10$ most relevant obstacles, so up to $n=200$ obstacle--stage pairs are active. Obstacle $s$ is enclosed in an ellipsoid whose semi-axes are enlarged by
+\SI{0.25}{m} (vehicle radius and margin); $S_s$ is the inverse shape matrix, so that $d=\|S_s(p_k-o_{k,s})\|$ equals $1$ on the
+boundary. With the unit normal $a_{k,s}=S_s(p_k-o_{k,s})/d$ and the predicted relative covariance $P_{k,s}$, linearising the boundary gives~\cite{zhu2019}
+\begin{equation}
+p_{k,s}=\Phi\!\left(\frac{1-d_{k,s}}{\sigma_{k,s}}\right),\qquad \sigma_{k,s}^2=a_{k,s}^{\!\top}S_sP_{k,s}S_s\,a_{k,s} .
+\end{equation}
+By Boole's inequality $\sum_{k,s}p_{k,s}\le\varepsilon$ bounds the predicted collision probability over
+\emph{one horizon} under this model. It is not a bound for a whole flight. The optimiser holds $\sigma_{k,s}$ at its value on the initial trajectory; the filter recomputes it.
+
+\subsection{Optimiser}
+The controls minimise tracking, effort, and field-of-view costs subject to risk constraints, which are enforced by an augmented Lagrangian~\cite{bertsekas1999} with up to three multiplier updates. Each inner problem is
+treated by at most 34 (first) or 20 (later) steps of a projected gradient method with spectral step lengths~\cite{birgin2000}, an Armijo test, and adjoint gradients. We compare three treatments of risk that share all other parts. The ideas behind them are known; OPT and UNI are used as implemented in the release, and SUM is our implementation in the same solver:
+\begin{itemize}
+\item \textbf{OPT}: risks optimised with the controls, as proposed for linear systems in~\cite{blackmore2009} and, with an outer loop, in~\cite{ono2008}; constraints \eqref{eq:alloc}; $\delta$ is re-optimised in closed form at the start and end of each inner problem and after every third step.
+\item \textbf{UNI}: uniform shares, $p_i\le\varepsilon/n$, as in~\cite{castillo2020,nakka2021}.
+\item \textbf{SUM}: $\sum_ip_i\le\varepsilon$ and $p_i\le\bar\delta$, without $\delta$ (Prop.~\ref{prop:al}). Bounding~\cite{dawson2023} or penalising~\cite{ono2015,xue2026} a sum of risks is known; we add this mode as a control.
+\end{itemize}
+The caps are $\bar\delta=0.005$ and $\underline\delta=\min\{10^{-4},\varepsilon/(4n)\}$. A risk-independent quadratic penalty also acts on $d<1.14$ ($1.20$ for moving obstacles) in every mode.
+
+\subsection{Safety filter}
+A sliding-mode term (SMC) corrects the optimised input, and a predictive filter in the spirit of~\cite{wabersich2021} checks the result. It simulates the command, two steps of tracking the plan, and then either the rest of the plan or one of six braking and escape
+manoeuvres. The command passes if one of these trajectories stays off the walls, keeps every predicted mean outside the ellipsoids ($d\ge1$), and passes an \emph{acceptance test} on its risks. Otherwise the
+filter tries blends of the command with the planned input, then with the manoeuvres. If nothing passes, it applies the manoeuvre with the lowest clearance cost; we call this an \emph{emergency} step. The release reports the rate of these steps as infeasibility.
+
+The release uses the sum test \eqref{eq:sumtest} in its optimised mode and the share test \eqref{eq:sharetest} in its uniform mode. We made the test selectable, so that each optimiser runs with either test or without filter. We write
+OPT/sum for the optimiser OPT with the sum test; OPT/sum and UNI/share are the released modes. With default options our build returns bit-identical outputs to the release (3600 control steps over 12 settings).
+
+\subsection{Estimation}
+An error-state Kalman filter estimates the vehicle. For each moving obstacle and axis, an extended Kalman filter with state (position, velocity, centre, squared frequency) predicts a harmonic motion; fixed obstacles use a
+constant-velocity filter. The measurement variance is adapted from innovations~\cite{mehra1970}.

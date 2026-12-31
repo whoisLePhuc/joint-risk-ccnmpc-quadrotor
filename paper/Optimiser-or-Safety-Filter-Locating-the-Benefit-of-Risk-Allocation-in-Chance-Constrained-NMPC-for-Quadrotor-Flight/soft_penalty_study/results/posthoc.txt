@@ -1,0 +1,18 @@
+OPT {'OPT': np.float64(78.78), 'OPT_w0.1': np.float64(82.78), 'OPT_w0.03': np.float64(82.78), 'OPT_w0.01': np.float64(80.56)}
+UNI {'UNI': np.float64(73.11), 'UNI_w0.1': np.float64(78.11), 'UNI_w0.03': np.float64(79.67), 'UNI_w0.01': np.float64(78.44)}
+DIRECT_N {'DIRECT_N': np.float64(79.67), 'DIRECT_N_w0.1': np.float64(83.0), 'DIRECT_N_w0.03': np.float64(82.22)}
+even/odd OPT-UNI 1.56 OPT-DIRECT_N -0.78
+random halves: mean [ 3.42 -0.13  3.55] 5/50/95 % [[2.0, -1.33, 1.89], [3.11, -0.22, 3.33], [5.0, 1.11, 5.33]] share of OPT-UNI <= 1.56: 0.019
+2-fold: mean OPT-UNI, OPT-DIRECT_N [ 3.44 -0.09]
+5-fold: mean OPT-UNI, OPT-DIRECT_N [ 2.47 -0.51]
+10-fold: mean OPT-UNI, OPT-DIRECT_N [ 1.72 -1.19]
+20-fold: mean OPT-UNI, OPT-DIRECT_N [ 1.04 -2.11]
+300-fold: mean OPT-UNI, OPT-DIRECT_N [-1.44 -4.78]
+OPT_w0.1 - UNI_w0.03 {'safe': '+3.11 [0.56, 5.78] p=0.0225', 'collision': '+0.11 [-0.22, 0.56] p=1.0000'}
+OPT_w0.03 - UNI_w0.03 {'safe': '+3.11 [0.67, 5.67] p=0.0193', 'collision': '+0.33 [0.00, 0.78] p=0.2526'}
+DIRECT_N_w0.1 - UNI_w0.03 {'safe': '+3.33 [0.67, 6.11] p=0.0251', 'collision': '+0.44 [-0.11, 1.11] p=0.3128'}
+DIRECT - OPT {'safe': '-3.56 [-6.56, -0.44] p=0.0310', 'collision': '+6.00 [4.11, 8.11] p=0.0001'}
+E7 safe by weight, OPT {'0.1': np.float64(81.4), '1': np.float64(78.9), '10': np.float64(69.7)}
+fixed map, 20 obstacles, eps 0.10, seeds 1500 {'safe': '+4.00 [1.20, 6.80] p=0.0077', 'collision': '+6.67 [4.20, 9.07] p=0.0001'}
+E8 safe ipopt +4.33 [0.33, 8.33] p=0.0445 | rt +3.83 [0.00, 7.67] p=0.0667 | interaction +0.50 [-5.00, 6.17] p=0.9038
+E8 collision ipopt -1.33 [-2.67, -0.17] p=0.0562 | rt +0.67 [-0.83, 2.17] p=0.5294 | interaction -2.00 [-3.83, -0.33] p=0.0404

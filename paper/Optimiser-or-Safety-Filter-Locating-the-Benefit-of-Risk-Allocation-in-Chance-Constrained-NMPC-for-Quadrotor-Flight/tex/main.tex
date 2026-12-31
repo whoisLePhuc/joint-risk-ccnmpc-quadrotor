@@ -1,0 +1,47 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,siunitx,cite,microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\newtheorem{proposition}{Proposition}
+\makeatletter\newcommand\tinput[1]{\@@input #1 }\makeatother % \input that is allowed at the start of a table row
+\begin{document}
+\title{Optimiser or Safety Filter? Locating the Benefit of Risk Allocation in Chance-Constrained NMPC for Quadrotor Flight}
+\author{\IEEEauthorblockN{Author names and affiliations to be added}}
+\maketitle
+
+\begin{abstract}
+Chance-constrained model predictive control splits a joint risk budget over obstacles and time steps, and optimising that split is expected to be less conservative than a uniform one.
+When a safety filter checks each command, the split enters twice: in the constraints of the optimiser and in the acceptance test of the filter. We separate the two in an open nonlinear controller for a
+quadrotor, whose published comparison changes both at once. We show that risk allocation is equivalent to a constraint on the risk sum, that the filter tests of both modes certify the same bound on this sum, and that the uniform test only
+accepts fewer plans. In a paired factorial simulation study with hypotheses written in advance, the released optimised mode has 14.5 (fixed map) and 19.0 (random maps) percentage points more safe
+arrivals within the time limit than the released uniform mode. Giving the uniform mode the sum test closes this gap: the remaining difference is $-0.2$ points (95\,\% interval $-3.7$ to $3.3$) and $-2.3$ points ($-5.3$ to $0.5$), without a
+significant change in collisions. With twice the time the released gap vanishes on the fixed map and persists on random maps. An optimiser that constrains the sum without any allocation variable performs equivalently at the released budget. In this controller the benefit of risk allocation is therefore a benefit of testing the
+sum. We recommend to use one acceptance test for all modes before a gain is attributed to the optimiser.
+\end{abstract}
+
+\section{Introduction}
+A quadrotor that flies among obstacles with uncertain positions can bound its collision risk by a joint chance constraint over all
+obstacles and all steps of the prediction horizon. Boole's inequality replaces the joint constraint by individual ones whose
+risks $\delta_i$ sum to at most a budget $\varepsilon$. A uniform split $\delta_i=\varepsilon/n$ wastes budget on
+distant obstacles, and optimising the split reduces this waste~\cite{ono2008,vitus2011}.
+
+Real-time nonlinear MPC stops after a few iterations~\cite{diehl2005}, so its plan may violate the constraints. A safety filter~\cite{wabersich2021} can check the command before it is applied. In a chance-constrained controller, the check
+needs a criterion for the risks, and it is natural to reuse the constraints of the optimiser. Then a change from uniform to optimised allocation changes two components, and a closed-loop comparison cannot tell which one matters.
+
+This is the case in the controller we study~\cite{do2026}. Its published benchmark on one map reports 93.6\,\% safe arrivals with optimised and 86.4\,\% with uniform allocation (110 pairs, $p=0.096$, described there as not significant), and 4.2 times fewer
+steps without a certified command. The latter is a verdict of the filter, which applies a different criterion in each mode. We ask which component produces the difference. The contributions are:
+\begin{itemize}
+\item an analysis of the acceptance tests: allocation can be eliminated in favour of a constraint on the risk sum, both tests certify the same bound, and we characterise the set $\mathcal B$ of plans that only one accepts and the relation between
+allocation and a sum constraint inside an augmented Lagrangian (Section~\ref{sec:theory});
+\item a paired factorial study that crosses three optimisers with two acceptance tests and no filter, on a fixed map and on random maps, with hypotheses and reading rules written before the runs (Sections~\ref{sec:setup}--\ref{sec:results});
+\item evidence that in this controller the closed-loop gain comes from the acceptance test, and that neither an optimised allocation nor an allocation variable is needed to obtain it.
+\end{itemize}
+The code, protocol, and raw results accompany the paper.
+
+\input{related}
+\input{system}
+\input{theory}
+\input{results}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

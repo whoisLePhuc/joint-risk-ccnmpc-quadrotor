@@ -1,0 +1,22 @@
+\section{Related Work}
+\textbf{Risk allocation.} Boole's inequality turns a joint chance constraint into individual ones whose risks must share the budget. Ono and Williams~\cite{ono2008}
+reassign these risks in an outer loop, Iterative Risk Allocation (IRA). For linear-Gaussian systems and convex sets the joint
+problem in controls and risks is convex for budgets up to $0.5$~\cite{blackmore2009}. Vitus and Tomlin~\cite{vitus2011} alternate it with
+feedback design and report a 26\,\% cost reduction over uniform allocation in one linear example; Paulson \emph{et al.}~\cite{paulson2020} observe that the gain
+vanishes when the state is far from the constraints. Later work selects a feedback law together with the risks online~\cite{barbosa2026},
+adapts allocation to nonconvex motion planning~\cite{dai2019}, or spends a budget over a receding horizon~\cite{huang2021}. Dawson \emph{et al.}~\cite{dawson2023}
+bound the sum of the environmental risks of all obstacles and steps directly and allocate only between environmental and tracking risk. In these formulations the
+risk bound is a constraint. Penalising a sum of risks without allocating it is also known, as a Lagrangian term~\cite{ono2015} or
+as a per-step penalty above a budget~\cite{xue2026}. We therefore claim novelty neither for joint optimisation nor for a penalty on the sum.
+
+\textbf{Chance-constrained NMPC for aerial robots.} Zhu and Alonso-Mora~\cite{zhu2019} linearise ellipsoidal collision regions to obtain
+the Gaussian risk we also use, with a fixed bound per obstacle and stage. Lin \emph{et al.}~\cite{lin2020} add
+the field of view of a depth camera. Castillo-Lopez \emph{et al.}~\cite{castillo2020} and Nakka and Chung~\cite{nakka2021} divide the budget
+uniformly, Zhang \emph{et al.}~\cite{zhang2020} use learned obstacle predictions, and scenario methods avoid the union bound~\cite{degroot2023}.
+Perception objectives appear in~\cite{falanga2018} and, with chance constraints, in~\cite{bonzanini2021}.
+
+\textbf{Soft constraints and early termination.} Softening is frequent in practice because it keeps the problem feasible~\cite{zeilinger2014}; it reproduces
+the solution of a feasible hard-constrained problem if the penalty is exact, which requires a nonsmooth function and a weight above the dual norm of the
+optimal multipliers~\cite{kerrigan2000}. The smooth hinge used here is not exact, whatever its weight. Real-time NMPC also stops before
+convergence~\cite{diehl2005,verschueren2022}. To our knowledge, optimised, uniform, iterative, and allocation-free formulations have not been compared
+inside the same soft-constrained NMPC.

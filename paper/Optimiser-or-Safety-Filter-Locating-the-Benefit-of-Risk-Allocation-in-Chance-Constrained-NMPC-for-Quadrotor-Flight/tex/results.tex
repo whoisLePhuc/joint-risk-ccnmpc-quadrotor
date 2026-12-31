@@ -1,0 +1,79 @@
+\section{Experimental Setup}\label{sec:setup}
+\textbf{Simulation.} The controller runs at \SI{20}{Hz} in closed loop with a MuJoCo~\cite{todorov2012} model of the
+Crazyflie~2. The vehicle flies about \SI{23}{m} through a corridor \SI{3.24}{m} wide. The \emph{fixed map} is the scene of the published benchmark, with 20 box obstacles, 12 of them moving. The \emph{random maps} have 14 obstacles, one in each of 14 slices of the same corridor, and every seed has its own map: a slice holds
+a fixed pillar, a pillar that oscillates sideways, or a box that oscillates vertically (probabilities 0.4, 0.3, 0.3), with random position, size or amplitude, frequency, and phase. The controller knows the obstacle shapes and which obstacles move. As in the benchmark, initial position (\SI{0.08}{m}), yaw (\ang{5}), a white
+acceleration disturbance (\SI{0.35}{m/s^2}, held for \SI{50}{ms}), and the obstacle measurements (\SI{0.05}{m}) are random with the given standard deviations; we also draw the noise of the vehicle's own state measurement from the seed. For one seed every configuration sees the same realisation, so outcomes are paired.
+
+\textbf{Outcomes.} A flight is a \emph{collision} if there is any contact or the clearance of a \SI{6}{cm} sphere to an obstacle, wall, floor, or ceiling becomes negative,
+\emph{safe} if the vehicle stays within \SI{0.35}{m} of the goal for \SI{1}{s}, and a \emph{timeout} after \SI{55}{s} (fixed map) or \SI{60}{s} (random maps). We also count emergency steps, and the share of the optimiser's plans that would pass each test, whichever test the filter uses.
+
+\textbf{Design.} The main experiment has 600 seeds per scene for OPT/sum, UNI/share, UNI/sum, SUM/sum, and OPT/share, and 300 for SUM/share and for the three optimisers without filter ($\varepsilon=0.10$, 8400 flights). Four contrasts in safe rate are primary: the released comparison (P1), the change of the test alone
+(P2), the change of the optimiser alone (P3), and the removal of the allocation variable (P4). By construction $\mathrm{P1}=\mathrm{P2}+\mathrm{P3}$. The protocol, written before these runs, reads the result as follows: if P2 is positive and the interval of P3 contains zero, the released advantage is attributed to the test; if P3 is positive, allocation
+in the optimiser helps by itself. P4 is called equivalent if its 90\,\% interval lies within $\pm5$ points. Intervals are 95\,\% bootstrap intervals over seeds, $p$-values come from sign-flip permutation tests, and Holm's correction covers the eight tests of an outcome. Everything else is secondary and uncorrected. Two descriptive experiments vary the budget (2400 flights) and the penalty of the AL
+(1800 flights) on random maps; a follow-up doubles the time limit (Section~\ref{sec:long}). A pilot on other seeds with the released modes and SUM/sum preceded the protocol; no optimiser had been flown with the other mode's test. The protocol is in the repository and was not registered publicly.
+
+\section{Results}\label{sec:results}
+\begin{table}[t]\centering\caption{Primary contrasts in percentage points (600 pairs each, 95\,\% intervals). All Holm-corrected $p$-values for collisions are 1.}\label{tab:primary}
+\setlength{\tabcolsep}{2.4pt}\footnotesize\begin{tabular}{@{}lrrr@{}}\toprule
+ & safe & Holm $p$ & collision\\\midrule
+\tinput{tab_primary.tex}\bottomrule\end{tabular}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_factorial}
+\caption{Main experiment: outcome against the acceptance test for three optimisers (600 flights per point; 300 for SUM/share and without filter; 95\,\% Wilson intervals). The slopes show the effect of the test, the gaps between lines that of the optimiser. The published comparison is between the two circled points of a panel.}\label{fig:factorial}\end{figure}
+
+\subsection{The released advantage comes from the acceptance test}
+The released comparison replicates with a larger effect (Table~\ref{tab:primary}, Fig.~\ref{fig:factorial}): OPT/sum has 14.5 points more safe flights than UNI/share on the fixed map and 19.0 on random maps. If only the filter test of the uniform mode is changed to the sum test, the gain is as large (P2: 14.7
+and 21.3 points). Under this common test the optimised mode has no advantage: P3 is $-0.2$ points $[-3.7,3.3]$ and $-2.3$ $[-5.3,0.5]$. By the rule fixed in advance, the advantage is attributed to the acceptance test. The intervals exclude a gain from optimising the allocation of more than 3.3 points on the
+fixed map and 0.5 on random maps.
+
+The order of the changes does not matter for this conclusion. If the optimiser is changed first and the share test kept, the optimised mode becomes worse than the uniform one (OPT/share $-$ UNI/share: $-8.7$ points $[-13.7,-3.7]$ and $-2.7$ $[-5.3,0.0]$), because it plans with risks that this test rejects. Without
+a filter, OPT and UNI do not differ significantly ($+1.0$ $[-3.7,5.7]$ and $+3.0$ $[-0.7,6.7]$).
+
+Collisions are rare in all cells (0--1.4\,\%), and no contrast in collision rate is significant. The gain is in arrivals on time: with the share test, more flights end as timeouts (Section~\ref{sec:long} asks whether they are late or stuck). Fig.~\ref{fig:example} shows an example. The vehicle waits in front of an obstacle, and the filter keeps replacing commands that would lead around it.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_example}
+\caption{One random map (seed 5003) and one disturbance realisation. (a) and (b) use the same optimiser and differ only in the acceptance test. Dots: emergency steps; square: position at the timeout; star: goal; violet: moving obstacles with their sweep (drawn at $t=0$; those without a band move vertically). It is the first seed
+where (a) times out and (b), (c) arrive, an illustration and not evidence.}\label{fig:example}\end{figure}
+
+\subsection{Why: plans in the benefit set}
+\begin{table}[t]\centering\caption{Behaviour of the filter (\%). Emergency: mean share of steps per flight. Last columns: share of the optimiser's plans that satisfy each test.}\label{tab:plans}
+\setlength{\tabcolsep}{4.5pt}\footnotesize\begin{tabular}{lrrrrr}\toprule
+ & & & emer- & \multicolumn{2}{c}{plans passing}\\
+optimiser/test & safe & coll. & gency & sum & share\\\midrule
+\tinput{tab_plans.tex}\bottomrule\end{tabular}\end{table}
+Table~\ref{tab:plans} shows what the tests do. Although UNI aims at $p_i\le\varepsilon/n$, only 51--69\,\% of its returned plans reach this in all 200 pairs, while at least 97\,\% pass the sum test. The few iterations leave some pairs slightly above their small share. About a third to a half of its plans therefore lie in $\mathcal B$: they
+satisfy the certified bound and fail only the share test.
+
+The emergency rate must be read with this in mind. Between the released modes it falls by a factor of 3.9 on the fixed map and 4.3 on random maps, close to the published 4.2. Under the common sum test the order reverses: UNI/sum has the lowest rate of all, 0.33 and 0.16\,\% against 0.84 and 0.52\,\% for OPT/sum. The reduction is thus
+a property of the test and not of the plans. The reversal is plausible: OPT may use the whole budget, so small differences between the plan and the filter's prediction push the sum over it, whereas UNI keeps a margin.
+
+\subsection{No allocation variable is needed}
+SUM/sum, which constrains the sum directly, is equivalent to OPT/sum within the margin fixed in advance: $+1.3$ points (90\,\% interval $[-1.5,4.2]$) and $+0.3$ $[-2.0,2.7]$. This agrees with Prop.~\ref{prop:elim}: apart from the small floor $\underline\delta$, both optimisers have the same feasible set.
+
+\subsection{Budget and penalty}\label{sec:grids}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_grids}
+\caption{Random maps: safe and collision rates over the budget (left) and the scale of the AL penalty (right). 300 flights per point on the same seeds, 95\,\% Wilson intervals.}\label{fig:grids}\end{figure}
+The effect of the test persists for smaller budgets (Fig.~\ref{fig:grids}): P2 is 27.3 points $[22.0,33.0]$ at $\varepsilon=0.02$ and 24.0 $[18.3,29.7]$ at $0.05$. OPT/sum never exceeds UNI/sum significantly: P3 lies between $-2.7$ and $-2.0$ over the three budgets, and between $-5.7$ $[-9.7,-2.0]$ and $+1.0$ $[-2.3,4.7]$ over a hundredfold
+range of the penalty. The two modes with a pooled budget depend more on these settings. The equivalence of SUM and OPT holds at the released budget but not everywhere: at $\varepsilon=0.02$ SUM/sum has 6.0 points $[1.7,10.3]$ fewer safe flights than OPT/sum, and 12.6\,\% of its plans exceed the budget against 2.3\,\%. This is
+the direction Prop.~\ref{prop:al} suggests, since SUM has the softer penalty.
+
+\subsection{Delay or deadlock?}\label{sec:long}
+Since nearly all lost flights are timeouts, we flew OPT/sum, UNI/share, and UNI/sum again on 300 new seeds per scene with twice the time limit (1800 flights, planned after the results above were known). Within the original limit the main result
+replicates: P1 is $+12.3$ $[7.0,18.0]$ and $+22.0$ $[16.7,27.3]$, P3 is $+1.7$ $[-3.3,6.7]$ and $-0.3$ $[-4.7,4.0]$. At the doubled limit the scenes part. On the fixed map all three configurations arrive in 99\,\% of the flights, so there the share test only costs time (\SI{3.4}{s} $[2.6,4.2]$ per flight against UNI/sum); we had predicted a remaining gap, and this
+prediction failed. On random maps the gap persists: 60.7\,\% of the UNI/share flights arrive against 76.3\,\% with UNI/sum and 77.7\,\% with OPT/sum (P2: $+15.7$ $[10.7,21.0]$; P1: $+17.0$ $[12.0,22.0]$; Holm $p<0.001$). There the vehicle stays stuck, at least for two minutes.
+
+\section{Discussion}
+\textbf{What the results say about risk allocation.} They do not say that pooling a risk budget is useless. The gain between the share and the sum test is a gain from pooling: shorter flights on the fixed map and, on random maps, more arrivals at any time limit we tested. It arises where the plan is \emph{judged}, not where it is computed, and it needs no optimised split: by Prop.~\ref{prop:elim} the sum is the only quantity to check besides the cap $\bar\delta$.
+That an optimiser with uniform shares does as well under the sum test may be specific to real-time iterations, where its small shares act as a target with a margin. A solver that converges would keep such plans out of $\mathcal B$, and pooling in the optimiser could then matter.
+
+\textbf{An earlier study.} We first studied an older version of this controller, with soft hinge penalties and without a safety filter. There, on 900 random maps, optimised allocation had 5.2 points $[3.2,7.3]$ more safe flights than uniform allocation at the original penalty weight; a penalty on the sum gave a similar gain, and the comparison with a tuned uniform mode was
+inconclusive ($+1.6$ $[-0.9,4.1]$). Pooling helped there inside the optimiser, again without a need for an allocation variable. The data are in the repository; they are not mixed with those reported here.
+
+\textbf{Recommendations.} (i) Use one acceptance test for all modes in a comparison. (ii) Do not use the filter's own verdict as a performance metric when its criterion depends on the mode. (iii) Test the sum: with Boole's inequality the share test certifies nothing more. (iv) Report whether lost flights are late or stuck; on the fixed map the 55-s limit alone creates the difference in arrivals. (v) Report a run without filter. In our scenes the filter did not
+reduce collisions measurably, and OPT/sum had 8.0 points $[3.7,12.0]$ fewer safe flights on random maps than without it (secondary). With at most four collisions in 300 flights per cell we cannot judge its value in rare events, for which it is designed.
+
+\textbf{Limitations.} All results are simulations of one vehicle in one corridor with white disturbances and one generator of random maps. The risk is a per-horizon quantity under a Gaussian,
+linearised model, so $\varepsilon$ is not a guaranteed collision probability for a flight. The study covers one filter design and one solver; other filters may use the split differently. Our build of the release gives the same outcome as the published data in most, not all, flights of a sample (35 of 48), since compiler and simulator versions differ, so our rates should
+not be compared with the published ones flight by flight. No hardware was used.
+
+\section{Conclusion}
+In a chance-constrained NMPC with a safety filter, risk allocation acts in the optimiser and in the acceptance test. For the controller studied here, the closed-loop advantage of the released optimised mode over the uniform mode comes from the test: with the same test, the uniform mode arrives as often, with fewer emergency steps. The share test delays the vehicle on the fixed map and also leaves it stuck more often on random maps. Testing and constraining the
+sum of the risks gives the benefit without an allocation variable. Comparisons of risk allocation schemes should hold the acceptance test fixed.

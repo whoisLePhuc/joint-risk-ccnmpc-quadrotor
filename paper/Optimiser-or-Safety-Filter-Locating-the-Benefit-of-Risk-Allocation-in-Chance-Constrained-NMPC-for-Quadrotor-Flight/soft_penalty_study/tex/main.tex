@@ -1,0 +1,48 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,siunitx,cite,microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc}
+\newtheorem{proposition}{Proposition}
+\begin{document}
+\title{When Does Risk Allocation Help? An Analysis of Soft-Constrained Chance-Constrained NMPC for Quadrotor Flight}
+\author{\IEEEauthorblockN{Author names and affiliations to be added}}
+\maketitle
+
+\begin{abstract}
+Chance-constrained model predictive control often splits a joint risk budget over obstacles and time steps, and optimising that
+split is expected to be less conservative than a uniform one. Real-time nonlinear controllers, however, usually enforce the
+individual risks through penalties. We ask what allocation still contributes in that setting. We show that optimal
+allocation inside a hinge penalty acts as a penalty on the excess of the risk sum, and we identify the risk
+profiles on which it is free while uniform allocation is not. We then compare optimal, uniform, iterative, and allocation-free variants of one
+quadrotor NMPC in 54\,300 paired simulated flights with hypotheses written in advance. On 900 random maps, optimal allocation gives about 5 percentage points more safe arrivals than uniform allocation at the original penalty weight. An explicit allocation is not needed for this:
+a penalty on the risk sum, spread over all obstacle--step pairs, gives the same gain. When the weight of each scheme is tuned, the planned comparison with uniform allocation is inconclusive ($+1.6$ points, 95\,\% interval $-0.9$ to $4.1$). On a
+fixed map, optimal allocation shows no gain at equal collision rate and collides more often at two of five budgets, and the gain of an iterative scheme is no longer visible when its iteration limits match those of uniform allocation. An interior-point solver in the loop does not measurably change the benefit. Penalty weight and iteration limits should therefore be tuned or matched before a benefit is attributed to risk allocation.
+\end{abstract}
+
+\section{Introduction}
+A quadrotor that flies among obstacles with uncertain positions can bound its collision risk by a joint chance constraint over all
+obstacles and all steps of the prediction horizon. Boole's inequality replaces the joint constraint by individual ones whose
+risks $\delta_i$ sum to at most a budget $\varepsilon$. A uniform split $\delta_i=\varepsilon/n$ wastes budget on
+distant obstacles, and optimising the split reduces this waste~\cite{ono2008,vitus2011}. The argument is made for hard constraints. On
+board, nonlinear MPC is often stopped after a few iterations~\cite{diehl2005} and its constraints are softened so that a control is always available~\cite{zeilinger2014}. It is then not obvious that the benefit survives.
+
+This question arose from our own controller, which allocates risk with an exact Karush--Kuhn--Tucker (KKT) step inside a gradient solver. We
+planned to show that it is less conservative than uniform allocation and fixed a decision rule before the decisive
+experiment. The experiment, on one map, did not support the claim. A second round on random maps then contradicted our new expectation that allocation is useless, and two further rounds showed that the gain can be had without an allocation variable. This paper reports all of them. Its contributions are:
+\begin{itemize}
+\item a characterisation of optimal allocation in a soft-constrained problem as a penalty on the excess of the risk sum with two-sided bounds, and of the set
+$\mathcal B$ of risk profiles where it is free while uniform allocation is not (Section~\ref{sec:theory});
+\item a paired simulation study of five risk formulations over budgets, obstacle densities, random maps, and penalty weights, with controls that separate allocation from iteration count and weight, and with decision rules
+and hypotheses written before the runs, including those that failed (Sections~\ref{sec:setup}--\ref{sec:results});
+\item an examination of the solver: a replication that removed an apparent effect of the acceptance test, and a comparison with an interior-point solver
+on recorded problems and in closed loop (Section~\ref{sec:solver}).
+\end{itemize}
+The code, protocol, and raw results accompany the paper.
+
+\input{related}
+\input{system}
+\input{theory}
+\input{results}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

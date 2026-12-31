@@ -1,0 +1,43 @@
+\section{Controller Under Study}\label{sec:system}
+\begin{figure}[t]\centering\input{fig_block}
+\caption{Control loop (simplified). Hats denote estimates and $P$, $P_o$ their covariances; $\hat x$ also enters the gradient step and the SMC. The compared modes differ only in the shaded block. DIRECT modes return no $\delta^\star$; UNI keeps it constant.}\label{fig:block}\end{figure}
+Fig.~\ref{fig:block} shows the control loop.
+\subsection{Risk model}
+The vehicle is a Crazyflie-class quadrotor with state $x\in\mathbb R^{13}$ (position, velocity, unit
+quaternion, body rates) and input $u\in\mathbb R^4$ (thrust deviation, torques). The horizon has $N=20$
+stages of \SI{50}{ms} and tracks the $K=10$ most relevant obstacles. Obstacle $s$ is enclosed in an ellipsoid whose semi-axes are enlarged by
+\SI{0.25}{m} (vehicle radius and margin); $S_s$ is the inverse shape matrix, so that $d=\|S_s(p_k-o_{k,s})\|$ equals $1$ on the
+boundary. With the unit normal $a_{k,s}=S_s(p_k-o_{k,s})/d$ and the predicted relative covariance $P_{k,s}$, linearising the boundary gives~\cite{zhu2019}
+\begin{equation}
+p_{k,s}=\Phi\!\left(\frac{1-d_{k,s}}{\sigma_{k,s}}\right),\qquad \sigma_{k,s}^2=a_{k,s}^{\!\top}S_sP_{k,s}S_s\,a_{k,s} .
+\end{equation}
+During a solve $\sigma_{k,s}$ is held at its value on the initial trajectory, so $U$ enters the risk only through $d_{k,s}$. By Boole's inequality $\sum_{k,s}p_{k,s}\le\varepsilon$ bounds the predicted collision probability over
+\emph{one horizon} under this model. It is not a bound for a whole flight.
+
+\subsection{Risk modes}
+All modes share dynamics, costs, gradient solver, $\varepsilon$, and the candidates for the start, which are ranked by the cost of the mode. They differ in the risk term and, for IRA, in the number of iterations.
+\begin{itemize}
+\item \textbf{UNI}: $\sum_i\varphi(p_i-\varepsilon/n)$, uniform allocation.
+\item \textbf{OPT}: \eqref{eq:joint}, with the exact step of Prop.~\ref{prop:kkt} after every accepted control step.
+\item \textbf{IRA}: up to four fixed-$\delta$ solves, starting from $\varepsilon/n$, with the reallocation rule of~\cite{ono2008} in between (shrink factor 0.7). Each solve runs 6 to 16 iterations. The loop ends when no pair uses its share, so in uncritical situations IRA is UNI with \emph{fewer} iterations. IRA-F gives each solve the 26 to 64 iterations of UNI and equals UNI whenever nothing is reallocated. Two controls apply the iteration limits of IRA and IRA-F to UNI: UNI-S may stop after 6 iterations, UNI-L runs 104 to 256.
+\item \textbf{DIRECT}: $\varphi(\sum_ip_i-\varepsilon)$, no allocation variable.
+\item \textbf{DIRECT-N}: $n\varphi((\sum_ip_i-\varepsilon)/n)$, the same but with the excess spread over all pairs.
+\end{itemize}
+The two DIRECT modes also charge $\sum_i\varphi(p_i-0.05)$, the counterpart of the cap $\bar\delta$. Table~\ref{tab:param} lists the parameters. Every mode also carries the risk-independent
+\emph{core margin} of the original controller, a quadratic penalty that starts at $d<1.14$ ($1.20$ for moving obstacles).
+
+\begin{table}[t]\centering\caption{Parameters of the risk term and margins}\label{tab:param}
+\begin{tabular}{ll}\toprule
+hinge \eqref{eq:hinge} & $w_1=4.2\cdot10^4$, $w_2=4.5\cdot10^5$, $\eta=0.003$\\
+allocation & $\rho=2$, $\bar\delta=\min\{0.05,\varepsilon\}$, $\underline\delta=\min\{10^{-4},\varepsilon/(4n)\}$\\
+core margin & $9000\,(d_{\mathrm{on}}-d)_+^2$, $d_{\mathrm{on}}=1.14$ or $1.20$, stage-weighted\\
+budget & $\varepsilon\in[0.01,0.20]$, $n\le200$\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Solver and remaining components}
+The controls are optimised by a projected gradient method with spectral step lengths~\cite{birgin2000}, a monotone Armijo test, and adjoint
+gradients. It starts from the cheaper of the shifted previous solution and a guidance path; if the start has
+$\sum_ip_i>0.8\,\varepsilon$ or violates a constraint, three detours (left, right, over) are tried as well. The early stop is tested after 26 iterations and the limit is 64 (80 at the first instant; IRA see above). It stops once $\sum_ip_i\le0.15\,\varepsilon$ and the field-of-view violation is small, or if the line search fails. Five half-spaces keep consecutive
+positions inside the \ang{87}$\times$\ang{58} depth-camera frustum. An error-state Kalman filter
+estimates the vehicle; a constant-velocity filter per obstacle estimates positions and velocities, with a measurement variance adapted from innovations~\cite{mehra1970}. A
+quaternion sliding-mode term (SMC) corrects the deviation from the state predicted one step earlier. These parts are system components, not contributions.

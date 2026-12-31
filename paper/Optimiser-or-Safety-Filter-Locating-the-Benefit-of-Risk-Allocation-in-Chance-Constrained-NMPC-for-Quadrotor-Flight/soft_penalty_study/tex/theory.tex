@@ -1,0 +1,95 @@
+\section{Allocation Inside a Soft-Constrained Solver}\label{sec:theory}
+Collect the $n$ active pairs $(k,s)$ in one index $i$ and write $p_i(U)$ for the risk of pair $i$
+along the rollout of $U$. During one solve the covariances, the frustum normals and the yaw targets
+are frozen on the warm-start trajectory, so $U$ enters $p_i$ only through $d_i(U)$. The problem
+solved at each sampling instant is
+\begin{equation}\label{eq:joint}
+\min_{U\in\mathcal U,\ \delta\in\Delta}\ J(U,\delta)=f(U)+\sum_{i=1}^{n}\bigl[\varphi\bigl(p_i(U)-\delta_i\bigr)+\rho\,\delta_i^2\bigr],
+\end{equation}
+with $\Delta=\{\delta:\ \underline\delta\le\delta_i\le\bar\delta,\ \sum_i\delta_i\le\varepsilon\}$,
+box $\mathcal U$, $\rho=2$, and the hinge
+\begin{equation}\label{eq:hinge}
+\varphi(g)=\begin{cases}0,& g\le 0\\ (\tfrac{w_1}{2\eta}+w_2)g^2,&0<g<\eta\\ w_1(g-\tfrac{\eta}{2})+w_2g^2,&g\ge\eta,\end{cases}
+\end{equation}
+with $w_1,w_2,\eta>0$, which is convex, nondecreasing, $C^1$, and strictly convex on $[0,\infty)$. We assume $\underline\delta\le\bar\delta$ and $n\underline\delta\le\varepsilon$, so that $\Delta\ne\emptyset$. All other penalties are in $f$, assumed $C^1$ on
+$\mathcal U$; so are the $p_i$.
+
+\begin{proposition}[Exact allocation step]\label{prop:kkt}
+For fixed $U$ the minimiser $\delta^\star$ of \eqref{eq:joint} over $\Delta$ is unique. There is
+$\nu\ge0$ such that $\delta_i^\star=\min\{\bar\delta,\max\{\underline\delta,h_i(\nu)\}\}$ where, with
+$\kappa=w_1/\eta+2w_2$,
+\begin{equation*}
+h_i(\nu)=\begin{cases}\dfrac{\kappa p_i-\nu}{2\rho+\kappa}, & 0<p_i-h_i(\nu)<\eta,\\[2mm]
+\dfrac{w_1+2w_2p_i-\nu}{2\rho+2w_2}, & p_i-h_i(\nu)\ge\eta,\\[2mm]
+-\nu/(2\rho), & p_i\le h_i(\nu),\end{cases}
+\end{equation*}
+$\nu=0$ if $\sum_i\delta_i^\star<\varepsilon$, and otherwise $\nu$ solves $\sum_i\delta_i^\star(\nu)=\varepsilon$, whose left side is continuous and nonincreasing.
+\end{proposition}
+\begin{proof}
+$\rho>0$ makes the objective strongly convex in $\delta$ and $\Delta$ is compact and convex, which
+gives uniqueness. With
+multiplier $\nu\ge 0$ for the budget the problem separates; $2\rho\delta-\varphi'(p_i-\delta)+\nu$ is
+continuous and strictly increasing in $\delta$, so it has one root $h_i(\nu)$, given by the three
+pieces of $\varphi'$, and the box-constrained minimiser is its projection. $h_i$ decreases in $\nu$.
+\end{proof}
+This is a continuous quadratic knapsack problem, a classical one~\cite{patriksson2008}; we claim no
+novelty for its solution. The next result says what the allocation does to the controller.
+
+\begin{proposition}[Allocation as a penalty on the excess risk]\label{prop:waterfill}
+Let $\rho=0$, $\underline\delta=0$, $S=\sum_ip_i$, and let $W(p)$ be the minimum of $\sum_i\varphi(p_i-\delta_i)$ over $\Delta$.
+\emph{(i)} $W(p)=\sum_i\varphi(r_i)$ with $r_i=\max\{(p_i-\bar\delta)_+,\min\{p_i,r\}\}$, where $r\ge0$ is chosen such that
+$\sum_ir_i=\max\{S-\varepsilon,\ \sum_i(p_i-\bar\delta)_+\}$.
+\emph{(ii)} If $\bar\delta\ge\varepsilon$, then $W(p)=0$ for $S\le\varepsilon$, and for $S>\varepsilon$
+\begin{equation}\label{eq:directn}
+n\,\varphi\!\left(\frac{S-\varepsilon}{n}\right)\ \le\ W(p)\ \le\ \varphi(S-\varepsilon),
+\end{equation}
+with equality on the left iff $\min_ip_i\ge(S-\varepsilon)/n$.
+\end{proposition}
+\begin{proof}
+\emph{(i)} Put $r_i=p_i-\delta_i$. Negative $r_i$ cost nothing and can be raised to $0$ without violating the budget, so $r_i\in[(p_i-\bar\delta)_+,p_i]$
+and $\sum_ir_i\ge S-\varepsilon$. As $\varphi$ is nondecreasing, the smallest feasible sum is optimal; for a fixed sum
+and bounds, a convex separable symmetric function is minimal where all $r_i$ not at a bound are equal, which gives the clipped form.
+\emph{(ii)} If $S\le\varepsilon$, $\delta_i=p_i\le\bar\delta$ is feasible. If $S>\varepsilon$, then $\bar\delta\ge\varepsilon$ makes the cap redundant and
+$\sum_ir_i=S-\varepsilon$. The lower bound is Jensen's inequality; since $\varphi$ is strictly convex on $[0,\infty)$, equality requires
+$r_i=(S-\varepsilon)/n$ for all $i$, which is feasible iff no $p_i$ is smaller. The upper bound holds because a convex $\varphi$ with $\varphi(0)=0$ is superadditive.
+\end{proof}
+
+The proposition places allocation between two penalties that need no allocation variable. The right-hand side of
+\eqref{eq:directn} charges the excess as if one pair carried it (mode DIRECT); the left-hand side spreads it over all $n$ pairs
+(DIRECT-N). The implemented DIRECT modes add a hinge on $p_i-0.05$, so \eqref{eq:directn} orders the modes only while no $p_i$ exceeds that cap. Allocation charges it to the pairs that carry the risk, so it is stiffer the fewer they are. In 181 returned plans with
+$S>\varepsilon$ from 20 flights of the unmodified controller, about 200 pairs were active but only 9 (median; quartiles 5 and 11) carried a residual of at least half the largest one. $W$ was 5.7 times its lower bound and
+0.29 times its upper bound (medians). In 73\,\% of these plans some $p_i$ exceeds the cap; the ratios omit the extra hinge that the DIRECT modes then charge. The cap $\bar\delta=0.05<\varepsilon$ of the implementation raised $W$ by less than 1\,\% in three quarters of these plans.
+
+Uniform allocation charges $\sum_i\varphi(p_i-\varepsilon/n)$, which is positive as soon as one
+$p_i$ exceeds $\varepsilon/n$, even when $S\ll\varepsilon$. For $\rho=0$, $\underline\delta=0$, and $\bar\delta\ge\varepsilon$, joint allocation is free and uniform allocation is not exactly on
+\begin{equation}\label{eq:benefit}
+\mathcal B=\bigl\{p:\ \textstyle\sum_ip_i\le\varepsilon,\ \max_ip_i>\varepsilon/n\bigr\}.
+\end{equation}
+If $\max_ip_i\le\varepsilon/n$, neither charges anything. If $S>\varepsilon$, both do, and uniform allocation, being feasible in $\Delta$, never charges less. Fig.~\ref{fig:theory} shows both charges for $n=2$.
+The same holds for the DIRECT modes, which are free on $\mathcal B$ without any allocation if $\max_ip_i\le0.05$. The implementation deviates from these assumptions: $\rho>0$ has a negligible effect, the cap was discussed above, and the floor $\underline\delta$ reserves up to a quarter of the budget for pairs without risk. The floor
+prevented a free allocation in 10\,\% of the plans in $\mathcal B$.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{fig_theory}
+\caption{Risk penalty for two pairs, $\varepsilon=0.10$, $\rho=0$, $\bar\delta\ge\varepsilon$, computed from Prop.~\ref{prop:waterfill}. White: (almost) no penalty. In the
+triangles $\mathcal B$ (hatched on the left) uniform allocation charges and joint allocation does not.}\label{fig:theory}\end{figure}
+
+\begin{proposition}[Reduced gradient and descent]\label{prop:descent}
+Let $V(U)=\min_{\delta\in\Delta}J(U,\delta)$. Then $V\in C^1(\mathcal U)$ and
+$\nabla V(U)=\nabla_UJ(U,\delta^\star(U))$. Let $U^{+}=\Pi_{\mathcal U}(U-\alpha D\nabla V(U))$ with $\alpha>0$ and $D\succ0$ diagonal.
+If the Armijo test
+\begin{equation}\label{eq:armijo}
+J(U^{+},\delta^\star(U))\le J(U,\delta^\star(U))+\sigma\nabla V(U)^{\!\top}(U^{+}-U)
+\end{equation}
+holds for some $\sigma\in(0,1)$, then $V(U^{+})\le V(U)+\sigma\nabla V(U)^{\!\top}(U^{+}-U)\le V(U)$. Moreover, $U^{+}=U$ if and only if
+$(U,\delta^\star(U))$ is a KKT point of \eqref{eq:joint}.
+\end{proposition}
+\begin{proof}
+$J$ is continuously differentiable in $U$, $\Delta$ is compact, and $\delta^\star(U)$ is unique, so the first claim is
+Danskin's theorem~\cite{bertsekas1999}. For the second,
+$V(U^{+})\le J(U^{+},\delta^\star(U))$ and $J(U,\delta^\star(U))=V(U)$. For a box and diagonal $D$ the projection acts on each component, so every
+component of $U^{+}-U$ is zero or has the sign opposite to that of $\nabla V$; hence $\nabla V(U)^{\!\top}(U^{+}-U)\le0$. A component does not move iff its
+derivative is zero or points out of the box, which is stationarity of $V$ on $\mathcal U$. With optimality of $\delta^\star$
+these are the KKT conditions of \eqref{eq:joint}, whose constraints separate.
+\end{proof}
+In practice the
+backtracking uses nine trial steps and the iteration count is capped, so the solver returns a point whose $V$ is not higher than
+that of its start, not a stationary point; Section~\ref{sec:solver} measures the gap.

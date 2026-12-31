@@ -1,0 +1,64 @@
+\section{What Allocation Can and Cannot Change}\label{sec:theory}
+Collect the $n$ active pairs $(k,s)$ in one index $i$ and write $p_i(U)$ for the risk of pair $i$ along the rollout of $U$. With risk
+allocation, the constraints of the optimiser are
+\begin{equation}\label{eq:alloc}
+p_i(U)\le\delta_i,\quad \delta\in\Delta=\Bigl\{\delta:\ \underline\delta\le\delta_i\le\bar\delta,\ \textstyle\sum_i\delta_i\le\varepsilon\Bigr\},
+\end{equation}
+where $0\le\underline\delta\le\varepsilon/n\le\bar\delta$. Uniform allocation fixes $\delta_i=\varepsilon/n$.
+
+\begin{proposition}[Elimination]\label{prop:elim}
+For given $U$ there is a $\delta\in\Delta$ with $p_i(U)\le\delta_i$ for all $i$ if and only if
+\begin{equation}\label{eq:sumtest}
+\max_ip_i(U)\le\bar\delta\quad\text{and}\quad \textstyle\sum_i\max\{\underline\delta,p_i(U)\}\le\varepsilon .
+\end{equation}
+\end{proposition}
+\begin{proof}
+If such a $\delta$ exists, then $\delta_i\ge\max\{\underline\delta,p_i\}$, and \eqref{eq:sumtest} follows from the two upper bounds in $\Delta$. Conversely,
+$\delta_i=\max\{\underline\delta,p_i\}$ is feasible.
+\end{proof}
+The set of admissible controls can thus be written without $\delta$. If allocation has an effect that a constraint on the sum lacks, it comes from the
+algorithm, not from the problem. The proposition also gives the filter its test: \eqref{eq:sumtest} is what v1.0.2 checks in the optimised mode. In the uniform mode it checks
+\begin{equation}\label{eq:sharetest}
+p_i(U)\le\varepsilon/n\quad\text{for all }i .
+\end{equation}
+We call \eqref{eq:sumtest} the \emph{sum test} and \eqref{eq:sharetest} the \emph{share test}.
+
+\begin{proposition}[Nested tests, same bound]\label{prop:nested}
+A plan that passes the share test passes the sum test. A plan that passes either one satisfies $\sum_ip_i\le\varepsilon$. The plans that only the sum test accepts are those in
+\begin{equation}\label{eq:benefit}
+\mathcal B=\Bigl\{U:\ \text{\eqref{eq:sumtest} holds and } \max_ip_i(U)>\varepsilon/n\Bigr\}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Under \eqref{eq:sharetest}, $\max\{\underline\delta,p_i\}\le\varepsilon/n\le\bar\delta$ for all $i$, and summation over $n$ pairs gives \eqref{eq:sumtest}. The other claims are immediate.
+\end{proof}
+Both tests certify the same quantity, the union bound over one horizon. A filter that applies the share test rejects every plan in $\mathcal B$ without a gain in the certified bound, whatever
+optimiser produced the plan. Conversely, an optimiser that aims at $\delta_i=\varepsilon/n$ can be combined with the sum test at no loss of that bound. With $n=200$ and
+$\varepsilon=0.10$ the share is $5\cdot10^{-4}$, ten times below $\bar\delta$ (Fig.~\ref{fig:theory}).
+
+The optimiser enforces \eqref{eq:alloc} by an augmented Lagrangian (AL) with penalty $\rho$ and multipliers $\lambda_i\ge0$. For fixed $U$ it minimises over $\delta\in\Delta$
+\begin{equation}\label{eq:al}
+A(\delta)=\frac1{2\rho}\sum_i\Bigl[\bigl(\lambda_i+\rho(p_i-\delta_i)\bigr)_+^2-\lambda_i^2\Bigr].
+\end{equation}
+The implementation adds $2\delta_i^2$, which makes the minimiser unique and is negligible against $\rho\ge4\cdot10^5$. The minimiser is then $\delta_i=(\lambda_i+\rho p_i-\nu)/(4+\rho)$
+clipped to $[\underline\delta,\bar\delta]$, where the budget multiplier $\nu\ge0$ follows from a scalar root search, a classical resource allocation problem~\cite{patriksson2008}.
+
+\begin{proposition}[Allocation inside the AL]\label{prop:al}
+Let $\underline\delta=0$, $\bar\delta\ge\varepsilon$, $S=\sum_ip_i$, $\Lambda=\sum_i\lambda_i$, and $G=(\Lambda+\rho(S-\varepsilon))_+$. Then
+\begin{equation}\label{eq:albound}
+\frac{G^2}{2\rho n}\ \le\ \min_{\delta\in\Delta}A(\delta)+\frac{\|\lambda\|^2}{2\rho}\ \le\ \frac{G^2}{2\rho}.
+\end{equation}
+The left side is, up to a term independent of $U$, the AL of the single constraint $S\le\varepsilon$ with penalty $\rho/n$ and multiplier $\Lambda/n$.
+\end{proposition}
+\begin{proof}
+Put $a_i=p_i+\lambda_i/\rho\ge0$ and $r_i=(a_i-\delta_i)_+$. The middle term is $\tfrac\rho2\min\sum_ir_i^2$. For every $\delta\in\Delta$,
+$\sum_ir_i\ge(\sum_ia_i-\varepsilon)_+=G/\rho$, so Cauchy--Schwarz gives $\sum_ir_i^2\ge G^2/(\rho^2n)$. If $\sum_ia_i\le\varepsilon$, $\delta=a$ is feasible and gives zero. Otherwise
+some $\delta\in\Delta$ with $\delta\le a$ and $\sum_i\delta_i=\varepsilon$ exists, and then $\sum_ir_i^2\le(\sum_ir_i)^2=G^2/\rho^2$. With $\rho_s=\rho/n$ and $\lambda_s=\Lambda/n$,
+$(\lambda_s+\rho_s(S-\varepsilon))_+^2/(2\rho_s)=G^2/(2\rho n)$.
+\end{proof}
+This motivates the mode SUM, which has no allocation variable and minimises the left side of \eqref{eq:albound}. It spreads the excess over all $n$ pairs, whereas allocation concentrates it on the pairs that
+carry risk, so allocation is the stiffer of the two by a factor of at most $n$. At a feasible limit of the multiplier updates both enforce the same constraint, by Prop.~\ref{prop:elim}; they can still differ after the few iterations that
+run in real time. The experiments below compare them under equal conditions.
+\begin{figure}[t]\centering\includegraphics[width=0.62\columnwidth]{fig_theory}
+\caption{Acceptance regions for two pairs ($n=2$, $\varepsilon=0.10$, $\underline\delta=0$, $\bar\delta\ge\varepsilon$). The share test accepts the square, the sum test the triangle. Both certify $p_1+p_2\le\varepsilon$. The
+difference $\mathcal B$ grows with $n$: for $n$ pairs, the square covers the fraction $n!/n^n$ of the volume accepted by the sum test.}\label{fig:theory}\end{figure}

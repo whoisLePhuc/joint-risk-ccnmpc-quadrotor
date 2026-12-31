@@ -1,0 +1,25 @@
+% Fixed grid: columns x = 0, 3.05, 6.1 cm; rows y = 0, -1.6, -3.2 cm; all blocks have the same size.
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize, >={Stealth[length=1.7mm, width=1.4mm]},
+  b/.style={draw, rounded corners=1pt, align=center, inner sep=1pt, outer sep=0pt, minimum width=2.3cm, minimum height=0.95cm},
+  r/.style={b, fill=blue!10, draw=blue!60!black, thick},
+  w/.style={->, semithick}, l/.style={font=\scriptsize, inner sep=2pt}]
+\node[b] (plant) at (0,0)       {quadrotor\\(MuJoCo)};
+\node[r] (filt)  at (3.05,0)    {safety filter\\\textbf{(2)} accept?};
+\node[b] (smc)   at (6.1,0)     {SMC\\correction};
+\node[b] (est)   at (0,-1.6)    {error-state KF\\(vehicle)};
+\node[b] (cov)   at (3.05,-1.6) {risk model\\$p_i(U)$};
+\node[b] (spg)   at (6.1,-1.6)  {gradient step\\on $U$};
+\node[b] (obs)   at (0,-3.2)    {harmonic EKFs\\(obstacles)};
+\node[r] (all)   at (6.1,-3.2)  {risk constraint\\\textbf{(1)} $\delta$ or sum};
+\draw[w] (filt.west) -- node[l, above] {$u$} (plant.east);
+\draw[w] (smc.west) -- (filt.east);
+\draw[w] (plant.south) -- (est.north);
+\draw[w] (plant.west) -- ++(-0.3,0) |- (obs.west);
+\draw[w] (est.east) -- node[l, above] {$\hat x, P$} (cov.west);
+\draw[w] (obs.east) -| node[l, above, pos=0.25] {$\hat o, P_o$} (cov.south);
+\draw[w] (cov.north) -- node[l, left] {$p$} (filt.south);
+\draw[w] (cov.east) -- node[l, above] {$p$} (spg.west);
+\draw[w] (spg.north) -- node[l, right] {$U$} (smc.south);
+\draw[w] ([xshift=-4mm]spg.south) -- node[l, left] {$p$} ([xshift=-4mm]all.north);
+\draw[w] ([xshift=4mm]all.north) -- node[l, right] {$\delta,\lambda$} ([xshift=4mm]spg.south);
+\end{tikzpicture}
